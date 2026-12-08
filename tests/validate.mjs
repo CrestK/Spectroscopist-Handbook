@@ -15,10 +15,10 @@ const quick = process.argv.includes("--quick");
 const PUBLIC_REPOS = ["Franck-Condon-Factor", "Gaussian-Intensity-Weighted-Focal-Overlap-Public", "Beam-Overlap-Game-Public",
   "Solvent-subtraction", "Spectroscopist-Handbook"];
 // the page folders (copies of other repositories, and pages kept only here), and the ones that bring their own tests
-const COPIES = ["franck-condon", "focal-overlap", "overlap-game", "screensaver", "solvent-subtraction", "lorentz-explorer", "shg-narrowing", "advanced-optics", "polarization-interference", "exam-scan", "etalon", "bbo-etalon"];
+const COPIES = ["franck-condon", "focal-overlap", "overlap-game", "screensaver", "solvent-subtraction", "lorentz-explorer", "shg-narrowing", "advanced-optics", "polarization-interference", "feynman-diagrams", "exam-scan", "etalon", "bbo-etalon"];
 const COPY_TESTS = ["franck-condon/tests/validate.mjs", "solvent-subtraction/tests/validate.mjs", "lorentz-explorer/tests/validate.mjs", "shg-narrowing/tests/validate.mjs", "advanced-optics/tests/validate.mjs", "polarization-interference/tests/validate.mjs", "exam-scan/tests/validate.mjs",
-  "etalon/tests/validate.mjs", "bbo-etalon/tests/validate.mjs"];
-const PREVIEW_PX = 256, PREVIEW_MAX = 20 * 1024, PREVIEWS_TOTAL_MAX = 60 * 1024, PAGE_MAX = 20 * 1024;
+  "etalon/tests/validate.mjs", "bbo-etalon/tests/validate.mjs", "feynman-diagrams/tests/validate.mjs"];
+const PREVIEW_PX = 256, PREVIEW_MAX = 20 * 1024, PREVIEWS_TOTAL_MAX = 80 * 1024, PAGE_MAX = 20 * 1024;
 
 let fails = 0;
 const check = (name, ok, info) => { console.log(`${ok ? "PASS" : "FAIL"}  ${name}${info ? "  " + info : ""}`); if (!ok) fails++; };
@@ -63,7 +63,7 @@ function webpChunks(b) {
     `${imgs.length} images, ${(total / 1024).toFixed(1)} KB in all${bad.length ? "; " + bad.join("; ") : ""}`);
   const dir = path.join(root, "previews"), names = fs.readdirSync(dir), dirTotal = names.reduce((s, f) => s + fs.statSync(path.join(dir, f)).size, 0);
   const unused = names.filter(f => !html.includes(`previews/${f}`));
-  check("2 previews/ holds only images the page uses, ≤ 60 KB in all", unused.length === 0 && dirTotal <= PREVIEWS_TOTAL_MAX,
+  check("2 previews/ holds only images the page uses, ≤ 80 KB in all", unused.length === 0 && dirTotal <= PREVIEWS_TOTAL_MAX,
     `${names.length} files, ${(dirTotal / 1024).toFixed(1)} KB${unused.length ? "; unused: " + unused.join(", ") : ""}`);
 }
 
