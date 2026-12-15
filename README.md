@@ -24,10 +24,11 @@ one domain. The originals stay in their own repositories and on their own sites.
 | `exam-scan/` | Exam scan check | made here: a browser port of `check_scan.py` and `rotate_pdf.py`, plus page removal and a smaller copy, with its README and tests | — |
 | `etalon/` | Etalon transmission and reflection | its `index.html`, README and tests, added by hand | — |
 | `bbo-etalon/` | BBO crystal and etalon for a narrowband pulse | made here, with its README and tests | — |
+| `4f-filter/` | Folded 4f spectral filter | made here, with its README and tests | — |
 
 Each copy holds only what the page needs to run (its `index.html`, scripts, and for Franck–Condon, advanced optics and wave plates the bundled KaTeX),
 plus its tests where the original has them. READMEs, CNAME files and `package.json` stay in the originals; the Lorentz
-oscillator, SHG narrowing, advanced optics, wave plates, Feynman diagram, etalon, and BBO and etalon pages have no repository of their own, so their READMEs (model, references, test numbers) are kept in their folders. The copies
+oscillator, SHG narrowing, advanced optics, wave plates, Feynman diagram, etalon, BBO and etalon, and 4f filter pages have no repository of their own, so their READMEs (model, references, test numbers) are kept in their folders. The copies
 are not edited, so they keep the look of the original pages, and the focal overlap and game pages still load their web
 fonts from Google Fonts. The game keeps best times per site in the browser, so scores set here and on its standalone
 site are separate.
@@ -35,7 +36,7 @@ site are separate.
 **Output:**
 
 - A two-column list (one column below 860 px wide) in three sections: Pages, Tools (the exam scan check) and Etalon and
-  narrowband pulses (the etalon page and the BBO and etalon calculator). Each entry has a preview, a title, a few
+  narrowband pulses (the etalon page, the BBO and etalon calculator and the 4f filter). Each entry has a preview, a title, a few
   sentences on what the page does, and links to the source repository and the standalone site where there is one. The
   preview and the title both open the copy here.
 - A notes section: the pages run in the browser, are static folders, and where their tests are.
@@ -79,10 +80,10 @@ The empty `.nojekyll` file tells Pages to serve the files as they are instead of
 | `index.html` | the home page: markup and styles, no script |
 | `CNAME`, `.nojekyll` | the GitHub Pages domain, and "serve as is, no Jekyll" |
 | `previews/` | the 256 × 256 WebP previews, shown at 128 px (96 px on a phone) |
-| `franck-condon/`, `focal-overlap/`, `overlap-game/`, `screensaver/`, `solvent-subtraction/`, `lorentz-explorer/`, `shg-narrowing/`, `advanced-optics/`, `polarization-interference/`, `feynman-diagrams/`, `exam-scan/`, `etalon/`, `bbo-etalon/` | the pages |
+| `franck-condon/`, `focal-overlap/`, `overlap-game/`, `screensaver/`, `solvent-subtraction/`, `lorentz-explorer/`, `shg-narrowing/`, `advanced-optics/`, `polarization-interference/`, `feynman-diagrams/`, `exam-scan/`, `etalon/`, `bbo-etalon/`, `4f-filter/` | the pages |
 | `tests/validate.mjs` | checks the home page, the previews, the copies and every text file in the repository |
 
-The home page is 14.8 KB and the thirteen previews 61.8 KB; the pages are about 5.4 MB, most of it pdf.js in
+The home page is 15.7 KB and the fourteen previews 66.7 KB; the pages are about 5.7 MB, most of it pdf.js in
 `exam-scan/vendor/` (2.4 MB) and KaTeX in `franck-condon/vendor/`, `advanced-optics/vendor/` and `polarization-interference/vendor/`.
 
 ## Tests
@@ -92,19 +93,19 @@ node tests/validate.mjs            # about 30 s
 node tests/validate.mjs --quick    # under 0.1 s, without the copied pages' own tests
 ```
 
-- Every preview is a 256 × 256 WebP with no EXIF or XMP metadata and at most 20 KB (13 files, 61.8 KB in all, at most 80 KB together), and
+- Every preview is a 256 × 256 WebP with no EXIF or XMP metadata and at most 20 KB (14 files, 66.7 KB in all, at most 80 KB together), and
   `previews/` holds nothing the page does not use.
-- All 13 entries have a unique id matching their folder, and their preview and title link to `<folder>/index.html`.
-- All 26 local links on the home page resolve; the 8 remote links are https. The home page loads nothing from
+- All 14 entries have a unique id matching their folder, and their preview and title link to `<folder>/index.html`.
+- All 28 local links on the home page resolve; the 8 remote links are https. The home page loads nothing from
   elsewhere (no scripts, stylesheets or remote images).
 - Every page folder has its `index.html` and no CNAME, and all 72 local references (scripts, modules, stylesheets, images, and one font
   file for each of the 20 `@font-face` rules in each copy of KaTeX, which list woff2, woff and ttf as fallbacks; only woff2 is shipped)
   exist.
-- No text file in the repository (41 files, pages included; third-party files in `vendor/` folders are left out, and
+- No text file in the repository (44 files, pages included; third-party files in `vendor/` folders are left out, and
   pdf.js is checked by its hashes in `exam-scan/tests`) holds an email address, a local file path, a file URL or a
   chat or session link, and all 11 GitHub links go to the public repositories listed in the test.
 - The copied pages' own tests pass where they now live: Franck–Condon 11 checks (about 6 s), solvent subtraction 50
-  checks (about 10 s), Lorentz oscillator 17 checks (under 1 s), SHG narrowing 47 checks (about 1.5 s), advanced optics 23 checks (under 1 s), wave plates and interference 17 checks (under 1 s), exam scan check 27 checks (about 6 s), etalon 14 checks (about 3 s), BBO and etalon 12 checks (under 1 s), Feynman diagrams 10 checks (under 1 s).
+  checks (about 10 s), Lorentz oscillator 17 checks (under 1 s), SHG narrowing 47 checks (about 1.5 s), advanced optics 23 checks (under 1 s), wave plates and interference 17 checks (under 1 s), exam scan check 27 checks (about 6 s), etalon 14 checks (about 3 s), BBO and etalon 12 checks (under 1 s), Feynman diagrams 10 checks (under 1 s), 4f filter 31 checks (under 1 s).
 - A broken copy of the repository (a missing preview, a link to an unlisted repository, a remote script, an email
   address, a local path, a session link, a deleted script in a copy and a CNAME in a copy) fails checks 1, 2, 5, 6
   and 7, each naming the problem.
