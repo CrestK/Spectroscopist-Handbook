@@ -15,9 +15,9 @@ const quick = process.argv.includes("--quick");
 const PUBLIC_REPOS = ["Franck-Condon-Factor", "Gaussian-Intensity-Weighted-Focal-Overlap-Public", "Beam-Overlap-Game-Public",
   "Solvent-subtraction", "Spectroscopist-Handbook"];
 // the page folders (copies of other repositories, and pages kept only here), and the ones that bring their own tests
-const COPIES = ["franck-condon", "focal-overlap", "overlap-game", "screensaver", "solvent-subtraction", "lorentz-explorer", "shg-narrowing", "advanced-optics", "polarization-interference", "feynman-diagrams", "exam-scan", "etalon", "bbo-etalon"];
+const COPIES = ["franck-condon", "focal-overlap", "overlap-game", "screensaver", "solvent-subtraction", "lorentz-explorer", "shg-narrowing", "advanced-optics", "polarization-interference", "feynman-diagrams", "exam-scan", "etalon", "bbo-etalon", "4f-filter"];
 const COPY_TESTS = ["franck-condon/tests/validate.mjs", "solvent-subtraction/tests/validate.mjs", "lorentz-explorer/tests/validate.mjs", "shg-narrowing/tests/validate.mjs", "advanced-optics/tests/validate.mjs", "polarization-interference/tests/validate.mjs", "exam-scan/tests/validate.mjs",
-  "etalon/tests/validate.mjs", "bbo-etalon/tests/validate.mjs", "feynman-diagrams/tests/validate.mjs"];
+  "etalon/tests/validate.mjs", "bbo-etalon/tests/validate.mjs", "feynman-diagrams/tests/validate.mjs", "4f-filter/tests/validate.mjs"];
 const PREVIEW_PX = 256, PREVIEW_MAX = 20 * 1024, PREVIEWS_TOTAL_MAX = 80 * 1024, PAGE_MAX = 20 * 1024;
 
 let fails = 0;

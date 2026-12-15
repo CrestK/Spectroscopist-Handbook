@@ -1,0 +1,975 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Folded 4f spectral filter</title>
+<meta name="claude:search" content="A calculator for a folded 4f spectral filter (grating, lens, flat mirror with a slit) used to narrow the bandwidth of a laser pulse. Move the grating-to-lens and lens-to-mirror distances off the focal length and see the ray path, the spots on the mirror, the passband, the dispersion (GDD), spatial chirp and output beam collimation. Plain white page with hand-drawn plots, like a pulse shaper or Martinez stretcher calculator.">
+<style>
+  :root { color-scheme: light; }
+  body { margin: 0; background: #fff; color: #000; font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  main { max-width: 1240px; margin: 0 auto; padding: 16px 16px 48px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  h2 { font-size: 17px; margin: 0 0 8px; }
+  h3 { font-size: 15px; margin: 14px 0 4px; }
+  p { margin: 0 0 8px; }
+  section { border-top: 1px solid #bbb; padding-block: 16px; }
+  .caption { color: #333; font-size: 14px; max-width: 90ch; margin-top: 8px; }
+  .note { color: #555; font-size: 13px; }
+  .error { color: #b00000; font-weight: 600; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-block: 8px; }
+  .sliders { display: grid; grid-template-columns: max-content minmax(120px, 1fr) 8em max-content; gap: 6px 10px; align-items: center; margin-block: 8px; max-width: 860px; }
+  .sliders input[type=range] { width: 100%; margin: 0; }
+  .sliders input[type=number] { width: 100%; box-sizing: border-box; }
+  .sliders .unit { color: #444; font-size: 13px; }
+  input[aria-invalid=true] { outline: 2px solid #b00000; }
+  .split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px 24px; align-items: start; }
+  .plotbox { min-width: 0; }
+  .plotbox canvas { display: block; width: 100%; touch-action: pan-y; }
+  #specCanvas { cursor: crosshair; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; margin: 8px 0 2px; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .tablewrap { overflow-x: auto; }
+  table { border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; width: 100%; }
+  th, td { border: 1px solid #ccc; padding: 4px 7px; text-align: right; white-space: nowrap; }
+  th { background: #f2f2f2; font-weight: 600; }
+  td.l, th.l { text-align: left; white-space: normal; }
+  tr.grp td { background: #f8f8f8; font-weight: 600; text-align: left; }
+  .eq { font-family: "Times New Roman", Times, serif; font-size: 17px; overflow-x: auto; margin: 4px 0 8px; padding-left: 1em; }
+  ol.eqs { padding-left: 1.6em; margin: 0; max-width: 100ch; }
+  ol.eqs > li { margin-block: 14px; }
+  ol.eqs > li > p:first-child { font-weight: 600; margin-bottom: 2px; }
+  ul { max-width: 100ch; }
+  @media (max-width: 920px) { .split { grid-template-columns: minmax(0, 1fr); } }
+  @media (max-width: 560px) {
+    .sliders { grid-template-columns: minmax(0, 1fr) 6.5em max-content; }
+    .sliders label { grid-column: 1 / -1; margin-top: 4px; }
+    th, td { padding: 3px 4px; }
+  }
+  :focus-visible { outline: 2px solid #000; outline-offset: 2px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+<h1>Folded 4f spectral filter</h1>
+<p>Grating → lens → flat mirror with a slit → back through the lens → grating. Set the optics, then move the grating–lens
+distance <i>s</i> and the lens–mirror distance <i>m</i> away from the focal length <i>f</i> and see what each one does to the
+beam path, the spots on the mirror, the passband, the dispersion, the spatial chirp and the output beam.
+Everything recalculates as you type or drag. Equations are at the bottom.</p>
+<noscript><p class="error">This page needs JavaScript.</p></noscript>
+
+<section id="inputs">
+  <h2>Inputs</h2>
+  <h3>Source and grating</h3>
+  <div class="sliders">
+    <label for="lamR">λ₀, centre wavelength</label><input type="range" id="lamR" min="250" max="1600" step="1"><input type="number" id="lamN" step="any"><span class="unit">nm</span>
+    <label for="dlamR">input bandwidth, FWHM</label><input type="range" id="dlamR" min="0.5" max="60" step="0.1"><input type="number" id="dlamN" step="any"><span class="unit">nm</span>
+    <label for="linesR">grating groove density</label><input type="range" id="linesR" min="150" max="3600" step="1"><input type="number" id="linesN" step="any"><span class="unit">lines/mm</span>
+    <label for="thiR">θ<sub>i</sub>, angle of incidence</label><input type="range" id="thiR" min="0" max="80" step="0.1"><input type="number" id="thiN" step="any"><span class="unit">deg</span>
+    <label for="DR">input beam diameter, 1/e²</label><input type="range" id="DR" min="0.5" max="20" step="0.1"><input type="number" id="DN" step="any"><span class="unit">mm</span>
+  </div>
+  <div class="row"><button type="button" id="littrow">Set θ<sub>i</sub> to Littrow</button><span id="gratNote" class="note"></span></div>
+  <h3>Lens, slit and distances</h3>
+  <div class="sliders">
+    <label for="fR"><i>f</i>, lens focal length</label><input type="range" id="fR" min="50" max="1000" step="1"><input type="number" id="fN" step="any"><span class="unit">mm</span>
+    <label for="slitR"><i>a</i>, slit width (at the mirror)</label><input type="range" id="slitR" min="5" max="2000" step="1"><input type="number" id="slitN" step="any"><span class="unit">µm</span>
+    <label for="dsR">Δ<i>s</i> = <i>s</i> − <i>f</i>, grating → lens</label><input type="range" id="dsR" min="-60" max="60" step="0.1"><input type="number" id="dsN" step="any"><span class="unit">mm</span>
+    <label for="dmR">Δ<i>m</i> = <i>m</i> − <i>f</i>, lens → mirror</label><input type="range" id="dmR" min="-20" max="20" step="0.05"><input type="number" id="dmN" step="any"><span class="unit">mm</span>
+  </div>
+  <div class="row"><label><input type="checkbox" id="slitOn"> slit in front of the mirror</label></div>
+  <div class="row"><label for="lens">lens</label><select id="lens"><option value="cyl">cylindrical: focuses in the dispersion plane only</option><option value="sph">spherical: focuses in both planes</option></select></div>
+  <div class="sliders">
+    <label for="rotR">φ, focus line rotated vs slit</label><input type="range" id="rotR" min="-2" max="2" step="0.01"><input type="number" id="rotN" step="any"><span class="unit">deg</span>
+    <label for="tiltR">α, vertical mirror tilt</label><input type="range" id="tiltR" min="0" max="10" step="0.05"><input type="number" id="tiltN" step="any"><span class="unit">mrad</span>
+    <label for="ER">pulse energy into the filter</label><input type="range" id="ER" min="1" max="3000" step="1"><input type="number" id="EN" step="any"><span class="unit">µJ</span>
+  </div>
+  <p class="note">φ: the cylinder axis (or the slit) turned away from the grating grooves. α: mirror tilt about the horizontal axis, used to send the return beam above or below the input. The pulse energy only sets the fluence numbers.</p>
+  <div class="row">
+    <span class="note">Examples:</span>
+    <button type="button" data-preset="aligned">Aligned, s = m = f</button>
+    <button type="button" data-preset="mirror">Mirror 5 mm too far</button>
+    <button type="button" data-preset="grating">Grating 10 mm too far</button>
+    <button type="button" data-preset="noslit">No slit, grating 10 mm close</button>
+    <button type="button" data-preset="shg">400 nm pump, 2400 lines/mm</button>
+    <button type="button" data-preset="rot">Cylindrical, rotated 0.5°</button>
+    <button type="button" data-preset="sph">Spherical lens</button>
+    <button type="button" id="center">Set s = m = f</button>
+  </div>
+  <p id="inErr" class="error" role="alert" hidden></p>
+</section>
+
+<section id="results">
+  <h2>Beam path, top view (dispersion plane, unfolded)</h2>
+  <div class="legend" aria-hidden="true">
+    <span><svg width="26" height="10"><line x1="0" y1="5" x2="26" y2="5" stroke="#000" stroke-width="1.5"/></svg>λ₀: centre and 1/e² edge rays</span>
+    <span><svg width="26" height="10"><line x1="0" y1="5" x2="26" y2="5" stroke="#1f5fbf" stroke-width="1.5"/></svg>λ₀ − FWHM/2, centre ray</span>
+    <span><svg width="26" height="10"><line x1="0" y1="5" x2="26" y2="5" stroke="#d40000" stroke-width="1.5"/></svg>λ₀ + FWHM/2, centre ray</span>
+    <span><svg width="26" height="10"><line x1="0" y1="5" x2="26" y2="5" stroke="#999" stroke-width="1" stroke-dasharray="4 3"/></svg>focal planes</span>
+  </div>
+  <div id="layBox" class="plotbox"><canvas id="layCanvas" role="img" aria-label="Unfolded ray diagram of the folded 4f filter"></canvas></div>
+  <p class="caption">The return pass is drawn unfolded: the mirror is the symmetry plane, and the second lens and grating
+  are the same optics met again. Transverse distances are stretched (factor on the plot) so the beam can be seen.
+  With the grating at the front focal plane the centre rays of every colour leave the lens parallel to the axis
+  (the "collimated" part), but each colour's beam is focused at <i>f</i>. Rays stopped by the slit end at the mirror.
+  To the right of the return grating is the output beam, with each colour's grating angle removed again: parallel lines mean collimated, offset colours mean spatial chirp.</p>
+  <h3>Side view (vertical, unfolded)</h3>
+  <div id="sideBox" class="plotbox"><canvas id="sideCanvas" role="img" aria-label="Unfolded side view of the beam in the vertical plane"></canvas></div>
+  <p id="sideCap" class="caption"></p>
+
+  <div class="split">
+    <div>
+      <h3>At the mirror</h3>
+      <div class="legend" aria-hidden="true">
+        <span><svg width="26" height="10"><line x1="0" y1="5" x2="26" y2="5" stroke="#000" stroke-width="1.5"/></svg>λ₀</span>
+        <span><svg width="26" height="10"><line x1="0" y1="5" x2="26" y2="5" stroke="#1f5fbf" stroke-width="1.5"/></svg>shorter</span>
+        <span><svg width="26" height="10"><line x1="0" y1="5" x2="26" y2="5" stroke="#d40000" stroke-width="1.5"/></svg>longer</span>
+        <span><svg width="26" height="10"><line x1="0" y1="5" x2="26" y2="5" stroke="#000" stroke-width="1" stroke-dasharray="4 3"/></svg>λ₀ spot if the mirror were at <i>f</i></span>
+        <span><svg width="14" height="10"><rect width="14" height="10" fill="#e6e6e6"/></svg>slit jaws</span>
+      </div>
+      <div id="mirBox" class="plotbox"><canvas id="mirCanvas" role="img" aria-label="Intensity profiles of several wavelengths at the mirror plane with the slit"></canvas></div>
+      <p id="mirCap" class="caption"></p>
+      <h3>Footprint on the mirror</h3>
+      <div id="footBox" class="plotbox"><canvas id="footCanvas" role="img" aria-label="1/e² outlines of several colours on the mirror with the slit"></canvas></div>
+      <p class="caption">1/e² outlines of the same colours. Horizontal and vertical scales differ, so a small rotation φ
+      shows up as a strong slant: what the slit sees is the outline's width along x.</p>
+    </div>
+    <div>
+      <h3>Spectrum</h3>
+      <div class="legend" aria-hidden="true">
+        <span><svg width="26" height="10"><line x1="0" y1="5" x2="26" y2="5" stroke="#999" stroke-width="1.5"/></svg>input</span>
+        <span><svg width="26" height="10"><line x1="0" y1="5" x2="26" y2="5" stroke="#1f5fbf" stroke-width="1.5"/></svg>slit transmission</span>
+        <span><svg width="26" height="10"><line x1="0" y1="5" x2="26" y2="5" stroke="#d40000" stroke-width="1.5"/></svg>output</span>
+      </div>
+      <div id="specBox" class="plotbox"><canvas id="specCanvas" role="img" aria-label="Input spectrum, slit transmission and output spectrum"></canvas></div>
+      <div class="row">
+        <button type="button" id="zoomPass">Zoom to passband</button><button type="button" id="zoomOut">Full range</button>
+        <span class="note">Drag across the plot to zoom, double-click to zoom out, hover to read values.</span>
+      </div>
+      <p class="caption">Output = input × transmission, on the input's scale, so the red peak height is the fraction passed at its peak.</p>
+    </div>
+  </div>
+
+  <div class="split">
+    <div>
+      <h3>Numbers</h3>
+      <div class="tablewrap"><table id="table"></table></div>
+      <p id="winNote" class="note"></p>
+    </div>
+    <div>
+      <h3>How much each distance matters</h3>
+      <div class="legend" aria-hidden="true">
+        <span><svg width="26" height="10"><line x1="0" y1="5" x2="26" y2="5" stroke="#000" stroke-width="1.5"/></svg>passband FWHM (with slit)</span>
+        <span><svg width="26" height="10"><line x1="0" y1="5" x2="26" y2="5" stroke="#1f5fbf" stroke-width="1.5"/></svg>spot size as bandwidth</span>
+      </div>
+      <div id="swMBox" class="plotbox"><canvas id="swMCanvas" role="img" aria-label="Passband width against lens to mirror distance"></canvas></div>
+      <p class="caption">Lens → mirror: the passband widens once the mirror is more than about one Rayleigh range
+      <i>z</i><sub>R</sub> (grey band) from the focus, because each colour's spot on the slit grows. The red mark is the current setting.</p>
+      <div class="legend" aria-hidden="true">
+        <span><svg width="26" height="10"><line x1="0" y1="5" x2="26" y2="5" stroke="#000" stroke-width="1.5"/></svg>GDD, round trip</span>
+      </div>
+      <div id="swSBox" class="plotbox"><canvas id="swSCanvas" role="img" aria-label="Group delay dispersion against grating to lens distance"></canvas></div>
+      <p class="caption">Grating → lens: moving the grating off the focal plane turns the filter into a stretcher
+      (grating inside <i>f</i>, GDD &gt; 0) or compressor (outside <i>f</i>, GDD &lt; 0) and leaves spatial chirp on the output.
+      The lens → mirror distance adds no GDD when <i>s</i> = <i>f</i>.</p>
+    </div>
+  </div>
+</section>
+
+<section id="pair">
+  <h2>Two nearby colours along the path</h2>
+  <p>Two wavelengths Δλ apart, traced from the grating to the mirror in the dispersion plane (the same for both lens types).</p>
+  <div class="sliders">
+    <label for="pdlR">Δλ between the two colours</label><input type="range" id="pdlR" min="0.01" max="1" step="0.001"><input type="number" id="pdlN" step="any"><span class="unit">nm</span>
+  </div>
+  <p id="pairNote" class="note"></p>
+  <h3>Why each colour focuses</h3>
+  <div class="legend" aria-hidden="true">
+    <span><svg width="26" height="10"><line x1="0" y1="5" x2="26" y2="5" stroke="#1f5fbf" stroke-width="1.5"/></svg>λ₀ − Δλ/2: top, centre and bottom of the beam</span>
+    <span><svg width="26" height="10"><line x1="0" y1="5" x2="26" y2="5" stroke="#d40000" stroke-width="1.5"/></svg>λ₀ + Δλ/2</span>
+    <span><svg width="26" height="10"><line x1="0" y1="5" x2="26" y2="5" stroke="#999" stroke-width="1" stroke-dasharray="4 3"/></svg>focal plane</span>
+  </div>
+  <div id="rayBox" class="plotbox"><canvas id="rayCanvas" role="img" aria-label="Ray trace of two colours from the grating through the lens to the mirror"></canvas></div>
+  <p id="rayCap" class="caption"></p>
+  <p>The beam lights a patch of the grating <span id="patch"></span> wide. Every colour leaves that whole patch as
+  parallel rays at its own angle, and a lens sends parallel rays to one point at <i>f</i>. So the width of the patch is what
+  the lens focuses: rays from its top, centre and bottom edge of one colour meet at the same point. Meanwhile the centre
+  rays leave the lens parallel to the axis (when <i>s</i> = <i>f</i>), so the colours stay a fixed distance apart while each one narrows.
+  A wider patch focuses tighter, <i>w</i><sub>0</sub> = λ<i>f</i>/(π<i>w</i><sub>g</sub>): more grooves lit, finer colour separation,
+  but a shorter depth of focus, <i>z</i><sub>R</sub> = π<i>w</i><sub>0</sub>²/λ. A beam that hit the grating at a point would give
+  each colour a single ray: nothing to focus, and in practice so much diffraction that the colours overlap at the slit.</p>
+  <div class="tablewrap"><table id="spotTable"></table></div>
+  <p class="note">Same grating, lens and λ₀; only the input beam diameter changes. The width that counts is the beam leaving the grating,
+  <i>w</i><sub>g</sub> = (<i>D</i>/2) cos θ<sub>d</sub>/cos θ<sub>i</sub>.</p>
+  <div class="legend" aria-hidden="true">
+    <span><svg width="14" height="10"><rect width="14" height="10" fill="rgb(38,89,255)"/></svg>λ₀ − Δλ/2</span>
+    <span><svg width="14" height="10"><rect width="14" height="10" fill="rgb(255,89,38)"/></svg>λ₀ + Δλ/2</span>
+    <span><svg width="14" height="10"><rect width="14" height="10" fill="rgb(38,0,38)"/></svg>both (overlap)</span>
+  </div>
+  <h3>Whole path</h3>
+  <div id="mapBox" class="plotbox"><canvas id="mapCanvas" role="img" aria-label="Intensity map of two nearby colours from the grating to the mirror"></canvas></div>
+  <h3>Close to the focus</h3>
+  <div id="zoomBox" class="plotbox"><canvas id="zoomCanvas" role="img" aria-label="Intensity map of two nearby colours near the focus"></canvas></div>
+  <p class="caption">Each column is scaled to its own peak, so the shape shows everywhere (the real peak at the focus is about
+  <i>w</i><sub>g</sub>/<i>w</i><sub>0</sub> times higher than at the lens). Dark purple means the two colours sit on top of each other.
+  The transverse axis is in mm on the whole path and in µm close to the focus.</p>
+  <h3>Cross-sections</h3>
+  <div class="legend" aria-hidden="true">
+    <span><svg width="26" height="10"><line x1="0" y1="5" x2="26" y2="5" stroke="#1f5fbf" stroke-width="1.5"/></svg>λ₀ − Δλ/2</span>
+    <span><svg width="26" height="10"><line x1="0" y1="5" x2="26" y2="5" stroke="#d40000" stroke-width="1.5"/></svg>λ₀ + Δλ/2</span>
+  </div>
+  <div id="xsBox" class="plotbox"><canvas id="xsCanvas" role="img" aria-label="Intensity profiles of the two colours at several planes"></canvas></div>
+  <h3>How much they overlap</h3>
+  <div id="ovBox" class="plotbox"><canvas id="ovCanvas" role="img" aria-label="Overlap of the two colours against distance from the grating"></canvas></div>
+  <p id="pairCap" class="caption"></p>
+</section>
+
+<section id="equations">
+  <h2>Equations</h2>
+  <p class="note">Paraxial thin-lens ray matrices in the dispersion plane, lengths in mm, the return pass unfolded through the flat mirror.
+  Sign conventions: θ<sub>i</sub> and θ<sub>d</sub> are measured from the grating normal and are equal in Littrow; Δ<i>s</i> &gt; 0 puts the grating
+  farther from the lens than <i>f</i>, Δ<i>m</i> &gt; 0 puts the mirror past the focus.</p>
+  <ol class="eqs">
+    <li>
+      <p>Grating, first order</p>
+      <div class="eq">sin θ<sub>i</sub> + sin θ<sub>d</sub> = λ / <i>d</i>,&emsp; β = dθ<sub>d</sub>/dλ = 1 / (<i>d</i> cos θ<sub>d</sub>)</div>
+      <p class="note"><i>d</i> is the groove spacing. Each colour leaves the grating in its own direction; Δθ(λ) = θ<sub>d</sub>(λ) − θ<sub>d</sub>(λ₀) is computed exactly, not linearised.</p>
+    </li>
+    <li>
+      <p>Beam size after the grating</p>
+      <div class="eq"><i>w</i><sub>g</sub> = (<i>D</i>/2) cos θ<sub>d</sub> / cos θ<sub>i</sub></div>
+      <p class="note">The grating stretches or squeezes the beam in the dispersion plane (anamorphic factor). Vertical size stays <i>D</i>/2.</p>
+    </li>
+    <li>
+      <p>Ray matrices</p>
+      <div class="eq"><i>P</i>(<i>z</i>) = [1 <i>z</i>; 0 1],&emsp; <i>L</i>(<i>f</i>) = [1 0; −1/<i>f</i> 1]<br>
+      to the mirror: <i>M</i><sub>m</sub> = <i>P</i>(<i>m</i>) <i>L</i>(<i>f</i>) <i>P</i>(<i>s</i>),&emsp; round trip: <i>M</i> = <i>P</i>(<i>s</i>) <i>L</i>(<i>f</i>) <i>P</i>(2<i>m</i>) <i>L</i>(<i>f</i>) <i>P</i>(<i>s</i>)</div>
+      <p class="note">For <i>s</i> = <i>m</i> = <i>f</i>, <i>M</i> = [−1 0; 0 −1]: every ray comes back on itself, so the grating recombines the colours with no chirp.</p>
+    </li>
+    <li>
+      <p>Where each colour lands on the mirror</p>
+      <div class="eq"><i>x</i>(λ) = <i>M</i><sub>m,12</sub> Δθ(λ),&emsp; <i>M</i><sub>m,12</sub> = <i>s</i> + <i>m</i> − <i>s m</i>/<i>f</i></div>
+      <p class="note">With the grating at <i>f</i> (<i>s</i> = <i>f</i>) this is <i>f</i> Δθ for any <i>m</i>: the centre rays are parallel to the axis, so sliding the mirror does not move the colours.</p>
+    </li>
+    <li>
+      <p>Spot size (Gaussian beam)</p>
+      <div class="eq"><i>q</i><sub>out</sub> = (<i>A q</i> + <i>B</i>) / (<i>C q</i> + <i>D</i>),&emsp; <i>q</i><sub>0</sub> = <i>i</i> π <i>w</i><sub>g</sub>² / λ<br>
+      <i>w</i><sub>0</sub> ≈ λ <i>f</i> / (π <i>w</i><sub>g</sub>),&emsp; <i>z</i><sub>R</sub> = π <i>w</i><sub>0</sub>² / λ,&emsp; <i>w</i>(<i>m</i>) ≈ <i>w</i><sub>0</sub> √(1 + (Δ<i>m</i>/<i>z</i><sub>R</sub>)²)</div>
+      <p class="note">The page propagates <i>q</i> exactly through <i>M</i><sub>m</sub>; the approximate forms are for reading. A collimated beam always focuses at <i>f</i> behind the lens, whatever <i>s</i> is.</p>
+    </li>
+    <li>
+      <p>Slit transmission</p>
+      <div class="eq"><i>T</i>(λ) = ½ [erf(√2 (<i>a</i>/2 − <i>x</i>(λ)) / <i>w</i>) + erf(√2 (<i>a</i>/2 + <i>x</i>(λ)) / <i>w</i>)]</div>
+      <p class="note">The fraction of each colour's Gaussian spot (radius <i>w</i> at the mirror) that lies inside the slit. Slit-limited width ≈ <i>a</i>/(<i>f</i>β); spot-limited width = <i>w</i>√(2 ln 2)/(<i>f</i>β).</p>
+    </li>
+    <li>
+      <p>Round-trip matrix with both distances off</p>
+      <div class="eq"><i>M</i> = [−1 + 2Δ<i>m</i>Δ<i>s</i>/<i>f</i>² &ensp; −2Δ<i>s</i> + 2Δ<i>m</i>Δ<i>s</i>²/<i>f</i>² ; &ensp; 2Δ<i>m</i>/<i>f</i>² &ensp; −1 + 2Δ<i>m</i>Δ<i>s</i>/<i>f</i>²]</div>
+      <p class="note">Δ<i>m</i> alone only adds <i>C</i> = 2Δ<i>m</i>/<i>f</i>² (a lens on the output beam); Δ<i>s</i> alone only adds <i>B</i> = −2Δ<i>s</i> (an effective grating separation).</p>
+    </li>
+    <li>
+      <p>Group delay dispersion</p>
+      <div class="eq">GDD = (ω₀/<i>c</i>) <i>M</i><sub>12</sub> (dθ/dω)² ≈ −λ₀³ (2Δ<i>s</i>) / (2π <i>c</i>² <i>d</i>² cos² θ<sub>d</sub>)</div>
+      <p class="note">Treynor's grating-pair result with effective separation 2Δ<i>s</i> (Martinez). The glass of the lens is not included.</p>
+    </li>
+    <li>
+      <p>Chirp and collimation of the output</p>
+      <div class="eq">spatial chirp = <i>M</i><sub>12</sub> β cos θ<sub>i</sub>/cos θ<sub>d</sub>,&emsp; angular chirp = (1 + <i>M</i><sub>22</sub>) β cos θ<sub>d</sub>/cos θ<sub>i</sub><br>
+      output rays meet at <i>z</i> = −<i>M</i><sub>11</sub>/<i>M</i><sub>21</sub> ≈ <i>f</i>²/(2Δ<i>m</i>),&emsp; delay change = 2Δ<i>m</i>/<i>c</i></div>
+      <p class="note"><i>z</i> &gt; 0: the output converges to a focus that far after the grating; <i>z</i> &lt; 0: it diverges.</p>
+    </li>
+    <li>
+      <p>Cylindrical lens: the vertical plane</p>
+      <div class="eq">vertical: <i>M</i><sub>m,y</sub> = <i>P</i>(<i>s</i> + <i>m</i>),&emsp; round trip <i>M</i><sub>y</sub> = <i>P</i>(2<i>s</i> + 2<i>m</i>),&emsp; <i>w</i><sub>y</sub> ≈ <i>D</i>/2</div>
+      <p class="note">A spherical lens uses the horizontal matrices in this plane too, with the input radius <i>D</i>/2 (no anamorphic factor). With a cylindrical lens Δ<i>m</i> curves only the horizontal output, so the output becomes astigmatic.</p>
+    </li>
+    <li>
+      <p>Focus line rotated against the slit</p>
+      <div class="eq"><i>w</i><sub>eff</sub> = √(<i>w</i><sub><i>x</i></sub>² cos² φ + <i>w</i><sub><i>y</i></sub>² sin² φ),&emsp; φ<sub>√2</sub> = arctan(<i>w</i><sub><i>x</i></sub> / <i>w</i><sub><i>y</i></sub>)</div>
+      <p class="note">The width of a rotated elliptical Gaussian projected on <i>x</i>; <i>w</i><sub>eff</sub> replaces <i>w</i> in the slit transmission. For a tall stripe (<i>w</i><sub><i>y</i></sub> ≫ <i>w</i><sub><i>x</i></sub>), φ<sub>√2</sub> is small; for a round spot rotation does nothing.</p>
+    </li>
+    <li>
+      <p>Peak fluence on the mirror</p>
+      <div class="eq"><i>F</i><sub>peak</sub> = <i>E</i> / (2π √det Σ),&emsp; Σ = <i>R</i>(φ) diag(<i>w</i><sub><i>x</i></sub>²/4, <i>w</i><sub><i>y</i></sub>²/4) <i>R</i>(φ)<sup>T</sup> + diag(σ<sub>S</sub>², 0),&emsp; σ<sub>S</sub> = |<i>x</i>′| Δλ / 2.355</div>
+      <p class="note">All colours together, one pass, before the slit: each colour's spot smeared along <i>x</i> by the spectrum (|<i>x</i>′| = d<i>x</i>/dλ at the mirror). The slit jaws see this fluence too.</p>
+    </li>
+    <li>
+      <p>Vertical mirror tilt α</p>
+      <div class="eq">return beam at the grating: offset = <i>B</i><sub>back</sub> 2α, angle = <i>D</i><sub>back</sub> 2α,&emsp; <i>M</i><sub>back</sub> = <i>P</i>(<i>s</i>) <i>L</i><sub><i>y</i></sub> <i>P</i>(<i>m</i>)<br>
+      spherical, <i>s</i> = <i>m</i> = <i>f</i>: offset 2α<i>f</i>, angle 0;&emsp; cylindrical: offset 2α(<i>s</i> + <i>m</i>), angle 2α</div>
+    </li>
+    <li>
+      <p>Two nearby colours</p>
+      <div class="eq"><i>x</i><sub>1,2</sub>(<i>z</i>) = <i>M</i><sub>12</sub>(<i>z</i>) Δθ(λ₀ ∓ Δλ/2),&emsp; overlap = ∫<i>I</i><sub>1</sub><i>I</i><sub>2</sub> d<i>x</i> / √(∫<i>I</i><sub>1</sub>² d<i>x</i> ∫<i>I</i><sub>2</sub>² d<i>x</i>) = exp(−(<i>x</i><sub>2</sub> − <i>x</i><sub>1</sub>)² / <i>w</i>²)</div>
+      <p class="note"><i>M</i>(<i>z</i>) = <i>P</i>(<i>z</i>) before the lens and <i>P</i>(<i>z</i> − <i>s</i>) <i>L</i>(<i>f</i>) <i>P</i>(<i>s</i>) after it; <i>w</i>(<i>z</i>) from the same <i>q</i>. After a lens at <i>s</i> = <i>f</i>,
+      <i>M</i><sub>12</sub> = <i>f</i>: the separation stays <i>f</i>βΔλ while the width shrinks to <i>w</i><sub>0</sub> at the focus and grows again.</p>
+    </li>
+    <li>
+      <p>Output pulse</p>
+      <div class="eq"><i>E</i>(ω) = √(<i>S</i><sub>in</sub>(ω) <i>T</i>(ω)) exp(<i>i</i> ½ GDD (ω − ω₀)²),&emsp; <i>I</i>(<i>t</i>) = |FFT[<i>E</i>]|²</div>
+      <p class="note">Input spectrum Gaussian in wavelength. Durations are intensity FWHM.</p>
+    </li>
+  </ol>
+</section>
+
+<section id="notes">
+  <h2>Notes and limits</h2>
+  <ul>
+    <li>Thin, aberration-free lens with no chromatic focal shift. A singlet's focal length changes with λ; over a narrow passband this does not matter.</li>
+    <li>The slit clips the power of each colour's spot. Diffraction at the slit edges and coupling back into the original beam mode are not modelled, so real passbands have slightly softer edges.</li>
+    <li>Only the dispersion plane is traced. The output curvature from Δ<i>m</i> appears in the vertical direction too.</li>
+    <li>The mirror is flat and normal to the axis horizontally. A vertical tilt of a few mrad makes the return beam meet the grating slightly out of plane (conical diffraction); the change in diffraction angle is of order (2α)², negligible here.</li>
+    <li>With a cylindrical lens, the slit and mirror must be taller than the beam (at least about 1.5 <i>D</i>), and the cylinder axis must be parallel to the grooves; φ covers the lens and the slit together.</li>
+    <li>Rotation φ is treated only as a wider projected spot. The small shift of the focus and of the colour positions that a rotated cylinder also causes is left out.</li>
+    <li>The delay change counts only the mirror move. Moving the grating also changes the path to the next optic, depending on how it is mounted.</li>
+  </ul>
+</section>
+</main>
+
+<script id="core">
+"use strict";
+/* Numerical core: pure functions, no DOM. Lengths in mm, wavelengths in nm, times in fs. */
+const C_NM_FS = 299.792458;             // speed of light, nm/fs
+const LN2 = Math.LN2;
+const mul = (a, b) => [a[0] * b[0] + a[1] * b[2], a[0] * b[1] + a[1] * b[3], a[2] * b[0] + a[3] * b[2], a[2] * b[1] + a[3] * b[3]];
+const Pz = z => [1, z, 0, 1];
+const Lf = f => [1, 0, -1 / f, 1];
+function chain(...ms) { let M = [1, 0, 0, 1]; for (const m of ms) M = mul(m, M); return M; } // in order of travel
+const toMirror = (f, s, m) => chain(Pz(s), Lf(f), Pz(m));
+const roundTrip = (f, s, m) => chain(Pz(s), Lf(f), Pz(2 * m), Lf(f), Pz(s));
+function qprop(M, q) {
+  const nr = M[0] * q[0] + M[1], ni = M[0] * q[1], dr = M[2] * q[0] + M[3], di = M[2] * q[1], den = dr * dr + di * di;
+  return [(nr * dr + ni * di) / den, (ni * dr - nr * di) / den];
+}
+const beamRadius = (q, lamMm) => Math.sqrt(lamMm * (q[0] * q[0] + q[1] * q[1]) / (Math.PI * q[1]));
+function thetaD(lamNm, lines, thiDeg) { const v = lamNm * 1e-6 * lines - Math.sin(thiDeg * Math.PI / 180); return Math.abs(v) < 1 ? Math.asin(v) : NaN; }
+function erf(x) { // Abramowitz & Stegun 7.1.26, |error| < 1.5e-7
+  const s = x < 0 ? -1 : 1, t = 1 / (1 + 0.3275911 * Math.abs(x));
+  return s * (1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x));
+}
+// 1/e² half-width along x of an elliptical Gaussian spot (radii wu, wv) rotated by phi
+const projW = (wu, wv, phi) => Math.sqrt((wu * Math.cos(phi)) ** 2 + (wv * Math.sin(phi)) ** 2);
+// peak fluence (J/cm²) on the mirror: rotated spot (radii wu, wv) smeared along x by the spectrum (rms sigS); E in µJ, lengths in mm
+function peakFluence(EuJ, wu, wv, phi, sigS) {
+  const su2 = (wu / 2) ** 2, sv2 = (wv / 2) ** 2, c = Math.cos(phi), s = Math.sin(phi);
+  const xx = su2 * c * c + sv2 * s * s + sigS * sigS, yy = su2 * s * s + sv2 * c * c, xy = (su2 - sv2) * c * s;
+  return EuJ * 1e-6 / (2 * Math.PI * Math.sqrt(xx * yy - xy * xy) * 1e-2);
+}
+const slitT = (x, a, w) => 0.5 * (erf(Math.SQRT2 * (a / 2 - x) / w) + erf(Math.SQRT2 * (a / 2 + x) / w));
+function slitFwhmX(a, w) { // full width (in x) where the slit transmission falls to half its peak
+  const half = slitT(0, a, w) / 2; let lo = 0, hi = a / 2 + 6 * w;
+  for (let i = 0; i < 80; i++) { const mid = (lo + hi) / 2; if (slitT(mid, a, w) > half) lo = mid; else hi = mid; }
+  return lo + hi;
+}
+function linspace(a, b, n) { const x = new Float64Array(n); for (let i = 0; i < n; i++) x[i] = a + (b - a) * i / (n - 1); return x; }
+function trapz(x, y) { let s = 0; for (let i = 1; i < x.length; i++) s += 0.5 * (y[i] + y[i - 1]) * (x[i] - x[i - 1]); return s; }
+function fwhm(x, y) {
+  let k = 0; for (let i = 1; i < y.length; i++) if (y[i] > y[k]) k = i;
+  const h = y[k] / 2; let i = k, j = k;
+  while (i > 0 && y[i] > h) i--; while (j < y.length - 1 && y[j] > h) j++;
+  if (y[i] > h || y[j] > h) return NaN;
+  const xl = x[i] + (h - y[i]) / (y[i + 1] - y[i]) * (x[i + 1] - x[i]), xr = x[j - 1] + (h - y[j - 1]) / (y[j] - y[j - 1]) * (x[j] - x[j - 1]);
+  return xr - xl;
+}
+function fft(re, im) { // in-place radix-2, forward
+  const n = re.length;
+  for (let i = 1, j = 0; i < n; i++) { let b = n >> 1; for (; j & b; b >>= 1) j ^= b; j ^= b; if (i < j) { [re[i], re[j]] = [re[j], re[i]]; [im[i], im[j]] = [im[j], im[i]]; } }
+  for (let len = 2; len <= n; len <<= 1) {
+    const ang = -2 * Math.PI / len, wr = Math.cos(ang), wi = Math.sin(ang);
+    for (let i = 0; i < n; i += len) {
+      let cr = 1, ci = 0;
+      for (let k = 0; k < len / 2; k++) {
+        const a = i + k, b = a + len / 2, tr = re[b] * cr - im[b] * ci, ti = re[b] * ci + im[b] * cr;
+        re[b] = re[a] - tr; im[b] = im[a] - ti; re[a] += tr; im[a] += ti;
+        const t = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = t;
+      }
+    }
+  }
+}
+// intensity FWHM of the pulse with spectrum S(λ)·T(λ) and quadratic phase gdd (fs²); also edge level of the time window
+function pulseFwhm(spec, lam0, dnuFw, gdd) {
+  const N = 8192, S = 32 * dnuFw, dnu = S / N, nu0 = C_NM_FS / lam0, re = new Float64Array(N), im = new Float64Array(N);
+  for (let k = 0; k < N; k++) {
+    const nu = nu0 + (k - N / 2) * dnu, a = nu > 0 ? Math.sqrt(Math.max(0, spec(C_NM_FS / nu))) : 0, sg = k % 2 ? -1 : 1;
+    if (!Number.isFinite(a)) continue;
+    const dw = 2 * Math.PI * (nu - nu0), ph = 0.5 * gdd * dw * dw;
+    re[k] = sg * a * Math.cos(ph); im[k] = sg * a * Math.sin(ph);
+  }
+  fft(re, im);
+  const t = new Float64Array(N), I = new Float64Array(N); let mx = 0;
+  for (let k = 0; k < N; k++) { t[k] = (k - N / 2) / S; I[k] = re[k] * re[k] + im[k] * im[k]; mx = Math.max(mx, I[k]); }
+  return { tau: fwhm(t, I), edge: Math.max(I[0], I[N - 1]) / mx, window: N / S };
+}
+
+function model(p) {
+  const lamMm = p.lam0 * 1e-6, thd = thetaD(p.lam0, p.lines, p.thi);
+  if (!Number.isFinite(thd)) return { error: "No first-order beam: λ/d − sin θi is outside ±1. Lower the groove density or change θi." };
+  const ci = Math.cos(p.thi * Math.PI / 180), cd = Math.cos(thd);
+  const beta = p.lines * 1e-6 / cd;                     // rad/nm
+  const f = p.f, s = f + p.ds, m = f + p.dm;
+  const wg = p.D / 2 * cd / ci, qin = [0, Math.PI * wg * wg / lamMm];
+  const Mm = toMirror(f, s, m), Mr = roundTrip(f, s, m);
+  const wM = beamRadius(qprop(Mm, qin), lamMm);
+  const qL = qprop(chain(Pz(s), Lf(f)), qin), zWaist = -qL[0], zR = qL[1], w0 = Math.sqrt(lamMm * zR / Math.PI);
+  const disp = Mm[1] * beta;                             // mm/nm at the mirror
+  // vertical plane: a cylindrical lens has no power here
+  const cyl = p.lens === "cyl", phi = (p.rot || 0) * Math.PI / 180, wy0 = p.D / 2, qyin = [0, Math.PI * wy0 * wy0 / lamMm];
+  const vToMirror = (s_, m_, c_) => c_ ? Pz(s_ + m_) : toMirror(f, s_, m_);
+  const wySph = beamRadius(qprop(vToMirror(s, m, false), qyin), lamMm), wyCyl = beamRadius(qprop(vToMirror(s, m, true), qyin), lamMm);
+  const wyM = cyl ? wyCyl : wySph, wEff = projW(wM, wyM, phi), phiTol = Math.atan(wM / wyM);
+  const a = p.slitOn ? p.slit * 1e-3 : Infinity;
+  const dth = lam => thetaD(lam, p.lines, p.thi) - thd;
+  const xAt = lam => Mm[1] * dth(lam);
+  const T = lam => p.slitOn ? slitT(xAt(lam), a, wEff) : 1;
+  const Sin = lam => Math.exp(-4 * LN2 * ((lam - p.lam0) / p.dlam) ** 2);
+  const passNm = p.slitOn ? slitFwhmX(a, wEff) / Math.abs(disp) : NaN;
+  const spotNm = wEff * Math.sqrt(2 * LN2) / Math.abs(disp), spot0Nm = w0 * Math.sqrt(2 * LN2) / Math.abs(f * beta);
+  const sigS = Math.abs(disp) * p.dlam / (2 * Math.sqrt(2 * LN2));
+  const flu = { sph: peakFluence(p.E || 0, wM, wySph, phi, sigS), cyl: peakFluence(p.E || 0, wM, wyCyl, phi, sigS) };
+  // vertical round trip, and the return beam from a vertical mirror tilt α
+  const MrY = cyl ? Pz(2 * s + 2 * m) : roundTrip(f, s, m);
+  const zMeetY = Math.abs(MrY[2]) > 1e-15 ? -MrY[0] / MrY[2] : Infinity;
+  const back = chain(Pz(m), cyl ? [1, 0, 0, 1] : Lf(f), Pz(s)), ang = 2 * (p.tilt || 0) * 1e-3;
+  const tiltOff = back[1] * ang, tiltAng = back[3] * ang;
+  const slitNm = p.slitOn ? a / Math.abs(f * beta) : NaN;
+  // output spectrum on a fine grid
+  let hf = 1.5 * p.dlam; if (Number.isFinite(passNm)) hf = Math.min(hf, 6 * passNm);
+  const lf = linspace(p.lam0 - hf, p.lam0 + hf, 4001), Sf = lf.map(l => Sin(l) * T(l));
+  const outNm = fwhm(lf, Sf), energy = trapz(lf, Sf) / (p.dlam * Math.sqrt(Math.PI / (4 * LN2)));
+  // display grid
+  const hd = Math.max(1.5 * p.dlam, Number.isFinite(passNm) ? 3 * passNm : 0);
+  const l = linspace(p.lam0 - hd, p.lam0 + hd, 4001), sIn = l.map(Sin), tr = l.map(T), sOut = l.map((v, i) => sIn[i] * tr[i]);
+  // dispersion, chirp, collimation
+  const dthdw = beta * p.lam0 ** 2 / (2 * Math.PI * C_NM_FS);   // rad per (rad/fs) = fs
+  const gddOf = M => 2 * Math.PI / lamMm * M[1] * dthdw * dthdw;
+  const gdd = gddOf(Mr);
+  const spatialChirp = Mr[1] * beta * ci / cd;                 // mm/nm at the output
+  const angularChirp = (1 + Mr[3]) * beta * cd / ci;          // rad/nm at the output
+  const zMeet = Math.abs(Mr[2]) > 1e-15 ? -Mr[0] / Mr[2] : Infinity;
+  const delay = 2 * p.dm * 1e6 / C_NM_FS;                      // fs
+  // pulses
+  const dnuFw = C_NM_FS * (Number.isFinite(outNm) ? outNm : p.dlam) / p.lam0 ** 2;
+  const spec = lam => Sin(lam) * T(lam);
+  const tl = pulseFwhm(spec, p.lam0, dnuFw, 0), ch = gdd !== 0 ? pulseFwhm(spec, p.lam0, dnuFw, gdd) : tl;
+  // sweeps
+  const swM = sweepM(p, { f, s, beta, wg, lamMm, a, zR, cyl, phi, qyin });
+  const swS = sweepS(p, { f, m, dthdw, lamMm });
+  return { cyl, phi, wyM, wySph, wyCyl, wEff, phiTol, flu, MrY, zMeetY, tiltOff, tiltAng,
+    thd, ci, cd, beta, f, s, m, wg, wM, w0, zR, zWaist, disp, a, Mm, Mr, passNm, spotNm, spot0Nm, slitNm, outNm, energy,
+    l, sIn, tr, sOut, gdd, spatialChirp, angularChirp, zMeet, delay, tauTL: tl.tau, tau: ch.tau, edge: ch.edge, window: ch.window, dth, xAt, swM, swS };
+}
+function sweepM(p, c) {
+  const span = Math.max(4 * c.zR, 1, 1.3 * Math.abs(p.dm)), dm = linspace(-span, span, 241), qin = [0, Math.PI * c.wg * c.wg / c.lamMm];
+  const pass = new Float64Array(dm.length), spot = new Float64Array(dm.length);
+  for (let i = 0; i < dm.length; i++) {
+    const M = toMirror(c.f, c.s, c.f + dm[i]), wx = beamRadius(qprop(M, qin), c.lamMm), disp = Math.abs(M[1] * c.beta);
+    const wy = beamRadius(qprop(c.cyl ? Pz(c.s + c.f + dm[i]) : M, c.qyin), c.lamMm), w = projW(wx, wy, c.phi);
+    pass[i] = p.slitOn ? 1e7 * slitFwhmX(c.a, w) / disp / p.lam0 ** 2 : NaN;
+    spot[i] = 1e7 * w * Math.sqrt(2 * LN2) / disp / p.lam0 ** 2;
+  }
+  return { x: dm, pass, spot };
+}
+// focus of one colour for an input beam of diameter Dmm (same grating, lens, s): w_g, w0, z_R, spot-limited bandwidth
+function focusFor(p, Dmm) {
+  const lamMm = p.lam0 * 1e-6, thd = thetaD(p.lam0, p.lines, p.thi), ci = Math.cos(p.thi * Math.PI / 180), cd = Math.cos(thd);
+  const wg = Dmm / 2 * cd / ci, q = qprop(chain(Pz(p.f + p.ds), Lf(p.f)), [0, Math.PI * wg * wg / lamMm]);
+  const zR = q[1], w0 = Math.sqrt(lamMm * zR / Math.PI), beta = p.lines * 1e-6 / cd;
+  return { wg, w0, zR, spotNm: w0 * Math.sqrt(2 * LN2) / (p.f * beta) };
+}
+// two colours λ0 ∓ dl/2 at distance z from the grating (horizontal plane): centre positions, 1/e² radius, overlap of the intensity profiles
+function pairAlong(r, lam0, dl, z) {
+  const lamMm = lam0 * 1e-6, qin = [0, Math.PI * r.wg * r.wg / lamMm];
+  const M = z <= r.s ? Pz(z) : chain(Pz(r.s), Lf(r.f), Pz(z - r.s));
+  const w = beamRadius(qprop(M, qin), lamMm), x1 = M[1] * r.dth(lam0 - dl / 2), x2 = M[1] * r.dth(lam0 + dl / 2);
+  return { x1, x2, w, overlap: Math.exp(-((x2 - x1) ** 2) / (w * w)) };
+}
+function sweepS(p, c) {
+  const span = Math.max(0.15 * c.f, 1.3 * Math.abs(p.ds)), ds = linspace(-span, span, 241);
+  return { x: ds, gdd: ds.map(v => 2 * Math.PI / c.lamMm * roundTrip(c.f, c.f + v, c.m)[1] * c.dthdw * c.dthdw) };
+}
+</script>
+
+<script>
+"use strict";
+(function () {
+const $ = id => document.getElementById(id);
+const FONT = "12px system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif";
+const COL = { data: "#000", blue: "#1f5fbf", red: "#d40000", orange: "#c65a12", region: "#e6e6e6", zero: "#999", grey: "#999" };
+const DEFAULTS = { lam0: 800, dlam: 12, lines: 1200, thi: 33, D: 5, f: 300, slit: 100, ds: 0, dm: 0, slitOn: true, lens: "cyl", rot: 0, tilt: 2, E: 500, pdl: 0.15 };
+const PRESETS = {
+  aligned: { ...DEFAULTS },
+  mirror: { ...DEFAULTS, dm: 5 },
+  grating: { ...DEFAULTS, ds: 10 },
+  noslit: { ...DEFAULTS, ds: -10, slitOn: false },
+  shg: { ...DEFAULTS, lam0: 400, dlam: 3, lines: 2400, thi: 35, f: 500, slit: 50 },
+  rot: { ...DEFAULTS, rot: 0.5 },
+  sph: { ...DEFAULTS, lens: "sph" },
+};
+const FIELDS = [
+  { key: "lam0", num: "lamN", range: "lamR", min: 100, max: 5000, msg: "λ₀ must be between 100 and 5000 nm." },
+  { key: "dlam", num: "dlamN", range: "dlamR", min: 1e-3, max: 1000, msg: "The input bandwidth must be larger than 0." },
+  { key: "lines", num: "linesN", range: "linesR", min: 1, max: 10000, msg: "The groove density must be larger than 0." },
+  { key: "thi", num: "thiN", range: "thiR", min: -89, max: 89, msg: "θi must be between −89° and 89°." },
+  { key: "D", num: "DN", range: "DR", min: 1e-3, max: 200, msg: "The beam diameter must be larger than 0." },
+  { key: "f", num: "fN", range: "fR", min: 1, max: 1e5, msg: "f must be larger than 0." },
+  { key: "slit", num: "slitN", range: "slitR", min: 0.1, max: 1e5, msg: "The slit width must be larger than 0." },
+  { key: "ds", num: "dsN", range: "dsR", min: -1e4, max: 1e4, msg: "Δs must be a number." },
+  { key: "dm", num: "dmN", range: "dmR", min: -1e4, max: 1e4, msg: "Δm must be a number." },
+  { key: "rot", num: "rotN", range: "rotR", min: -45, max: 45, msg: "φ must be between −45° and 45°." },
+  { key: "tilt", num: "tiltN", range: "tiltR", min: -100, max: 100, msg: "α must be between −100 and 100 mrad." },
+  { key: "E", num: "EN", range: "ER", min: 0, max: 1e6, msg: "The pulse energy must be 0 or more." },
+  { key: "pdl", num: "pdlN", range: "pdlR", min: 1e-5, max: 100, msg: "Δλ must be larger than 0." },
+];
+let state = { ...DEFAULTS }, D = null, view = null, hover = null, drag = null, layout = null;
+
+/* ---------- formatting ---------- */
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const minus = s => s.replace(/^-/, "−").replace(/e-/, "e−");
+function fmtG(v, n) {
+  if (v === undefined || v === null || Number.isNaN(v)) return "—";
+  if (!Number.isFinite(v)) return "∞";
+  if (v === 0) return "0";
+  const a = Math.abs(v);
+  return minus(a >= 1e-3 && a < 1e6 ? String(Number(v.toPrecision(n || 4))) : v.toExponential((n || 4) - 1));
+}
+function niceStep(range, n) {
+  const raw = range / Math.max(1, n), p = Math.pow(10, Math.floor(Math.log10(raw))), m = raw / p;
+  return (m < 1.5 ? 1 : m < 3 ? 2 : m < 7 ? 5 : 10) * p;
+}
+function fmtNum(v, step) {
+  const d = Math.max(0, -Math.floor(Math.log10(step) + 1e-9)), s = v.toFixed(Math.min(d, 8));
+  return minus(/^-0\.?0*$/.test(s) ? s.slice(1) : s);
+}
+function fmtTime(fs) {
+  if (!Number.isFinite(fs)) return "—";
+  return Math.abs(fs) >= 1000 ? fmtG(fs / 1000, 4) + " ps" : fmtG(fs, 4) + " fs";
+}
+
+/* ---------- canvas helpers ---------- */
+function prepCanvas(host, canvas, H) {
+  const W = Math.max(260, host.clientWidth), dpr = window.devicePixelRatio || 1;
+  if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) { canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr); }
+  canvas.style.height = H + "px";
+  const ctx = canvas.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, W, H);
+  ctx.font = FONT; ctx.lineJoin = "round";
+  return { ctx, W };
+}
+function yTicks(ctx, L, top, bot, lo, hi, ymap, every) {
+  ctx.strokeStyle = "#000"; ctx.fillStyle = "#000"; ctx.lineWidth = 1; ctx.setLineDash([]);
+  ctx.beginPath(); ctx.moveTo(L - 0.5, top); ctx.lineTo(L - 0.5, bot); ctx.stroke();
+  const st = niceStep(hi - lo, Math.max(2, Math.floor((bot - top) / (every || 40))));
+  ctx.textAlign = "right"; ctx.textBaseline = "middle";
+  for (let v = Math.ceil(lo / st - 1e-9) * st; v <= hi + 1e-9 * st; v += st) {
+    const py = Math.round(ymap(v)) + 0.5;
+    ctx.beginPath(); ctx.moveTo(L - 5, py); ctx.lineTo(L, py); ctx.stroke();
+    ctx.fillText(fmtNum(v, st), L - 7, py);
+  }
+}
+function xTicks(ctx, L, R, B, lo, hi, xmap, label) {
+  ctx.strokeStyle = "#000"; ctx.fillStyle = "#000"; ctx.lineWidth = 1; ctx.setLineDash([]);
+  ctx.beginPath(); ctx.moveTo(L, B + 0.5); ctx.lineTo(R, B + 0.5); ctx.stroke();
+  const st = niceStep(hi - lo, Math.max(3, Math.floor((R - L) / 80)));
+  ctx.textAlign = "center"; ctx.textBaseline = "top";
+  for (let v = Math.ceil(lo / st - 1e-9) * st; v <= hi + 1e-9 * st; v += st) {
+    const px = Math.round(xmap(v)) + 0.5;
+    ctx.beginPath(); ctx.moveTo(px, B); ctx.lineTo(px, B + 5); ctx.stroke();
+    ctx.fillText(fmtNum(v, st), px, B + 7);
+  }
+  ctx.fillText(label, (L + R) / 2, B + 22);
+}
+function line(ctx, x, y, xm, ym, color, width, dash) {
+  ctx.strokeStyle = color; ctx.lineWidth = width || 1.4; ctx.setLineDash(dash || []); ctx.beginPath();
+  let pen = false;
+  for (let i = 0; i < x.length; i++) { const v = y[i]; if (!Number.isFinite(v)) { pen = false; continue; } const px = xm(x[i]), py = ym(v); if (pen) ctx.lineTo(px, py); else { ctx.moveTo(px, py); pen = true; } }
+  ctx.stroke(); ctx.setLineDash([]);
+}
+// simple x-y plot used by the sweeps and the spectrum
+function plotXY(o) {
+  const { ctx, W } = prepCanvas($(o.box), $(o.canvas), o.H);
+  const L = W < 480 ? 56 : 66, R = W - 12, T = 24, B = o.H - 40;
+  const [lo, hi] = o.view || [o.x[0], o.x[o.x.length - 1]];
+  let ylo = o.y0 !== undefined ? o.y0 : Infinity, yhi = -Infinity;
+  for (const s of o.series) for (let i = 0; i < o.x.length; i++) if (o.x[i] >= lo && o.x[i] <= hi && Number.isFinite(s.y[i])) { ylo = Math.min(ylo, s.y[i]); yhi = Math.max(yhi, s.y[i]); }
+  if (!(yhi > ylo)) { const c = Number.isFinite(yhi) ? yhi : 0; ylo = c - 1; yhi = c + 1; }
+  const pad = 0.06 * (yhi - ylo); if (o.y0 === undefined || ylo < o.y0) ylo -= pad; yhi += pad;
+  const xm = v => L + (v - lo) / (hi - lo) * (R - L), ym = v => B - (v - ylo) / (yhi - ylo) * (B - T);
+  if (o.band) { ctx.fillStyle = COL.region; const a = Math.max(L, xm(o.band[0])), b = Math.min(R, xm(o.band[1])); if (b > a) ctx.fillRect(a, T, b - a, B - T); }
+  if (ylo < 0 && yhi > 0) { ctx.strokeStyle = COL.zero; ctx.setLineDash([4, 3]); ctx.beginPath(); ctx.moveTo(L, Math.round(ym(0)) + 0.5); ctx.lineTo(R, Math.round(ym(0)) + 0.5); ctx.stroke(); ctx.setLineDash([]); }
+  yTicks(ctx, L, T, B, ylo, yhi, ym);
+  xTicks(ctx, L, R, B, lo, hi, xm, o.xlabel);
+  ctx.save(); ctx.beginPath(); ctx.rect(L, T, R - L, B - T); ctx.clip();
+  for (const s of o.series) line(ctx, o.x, s.y, xm, ym, s.color, s.w, s.dash);
+  if (o.mark) { ctx.fillStyle = COL.red; ctx.beginPath(); ctx.arc(xm(o.mark[0]), ym(o.mark[1]), 4.5, 0, 2 * Math.PI); ctx.fill(); }
+  if (o.drag && o.drag.moved) { const a = Math.max(L, Math.min(o.drag.x0, o.drag.x1)), b = Math.min(R, Math.max(o.drag.x0, o.drag.x1)); ctx.fillStyle = "rgba(0, 60, 200, 0.12)"; ctx.fillRect(a, T, b - a, B - T); }
+  if (o.hover !== null && o.hover !== undefined) { const px = Math.round(xm(o.x[o.hover])) + 0.5; ctx.strokeStyle = "#888"; ctx.beginPath(); ctx.moveTo(px, T); ctx.lineTo(px, B); ctx.stroke(); }
+  ctx.restore();
+  ctx.fillStyle = "#000"; ctx.textAlign = "left"; ctx.textBaseline = "middle";
+  ctx.fillText(o.hoverText || o.ylabel, L + 4, T - 12);
+  return { L, R, lo, hi };
+}
+
+/* ---------- beam path ---------- */
+function drawLayout() {
+  const H = 320, { ctx, W } = prepCanvas($("layBox"), $("layCanvas"), H);
+  const { s, m, f, wg, a } = D, zEnd = 2 * s + 2 * m, zOut = 0.3 * zEnd, Z = zEnd + zOut;
+  const L = 14, R = W - 14, cy = H / 2 + 4, zm = z => L + z / Z * (R - L);
+  const trace = (x0, th, stop) => { // after the return grating the colour's own angle is taken off again (the grating recombines)
+    const th0 = th, pts = [[0, x0]]; let x = x0 + th * s; pts.push([s, x]); th -= x / f;
+    x += th * m; pts.push([s + m, x]); if (stop && Math.abs(x) > a / 2) return pts;
+    x += th * m; pts.push([s + 2 * m, x]); th -= x / f;
+    x += th * s; pts.push([zEnd, x]); th += th0; x += th * zOut; pts.push([Z, x]); return pts;
+  };
+  const dl = state.dlam / 2, rays = [
+    { pts: trace(-wg, 0, false), c: COL.data, w: 1.2 }, { pts: trace(wg, 0, false), c: COL.data, w: 1.2 }, { pts: trace(0, 0, false), c: COL.data, w: 0.8, dash: [3, 3] },
+    { pts: trace(0, D.dth(state.lam0 - dl), true), c: COL.blue, w: 1.4 }, { pts: trace(0, D.dth(state.lam0 + dl), true), c: COL.red, w: 1.4 },
+  ];
+  let xmax = 0; for (const r of rays) for (const p of r.pts) if (Number.isFinite(p[1])) xmax = Math.max(xmax, Math.abs(p[1]));
+  xmax = Math.max(xmax, wg) * 1.08;
+  const yT = (H / 2 - 44) / xmax, ym = x => cy - x * yT, ex = yT / ((R - L) / Z);
+  // focal planes
+  ctx.strokeStyle = COL.grey; ctx.lineWidth = 1; ctx.setLineDash([4, 3]);
+  for (const z of [s + f, s + 2 * m - f]) { const px = Math.round(zm(z)) + 0.5; ctx.beginPath(); ctx.moveTo(px, ym(xmax)); ctx.lineTo(px, ym(-xmax)); ctx.stroke(); }
+  ctx.setLineDash([]);
+  // optics
+  const hO = Math.min(H / 2 - 40, wg * 1.5 * yT);
+  ctx.fillStyle = "#bbb"; for (const z of [0, zEnd]) ctx.fillRect(zm(z) - 3, cy - hO, 6, 2 * hO);
+  ctx.strokeStyle = "#000"; ctx.lineWidth = 1;
+  for (const z of [s, s + 2 * m]) { ctx.beginPath(); ctx.ellipse(zm(z), cy, 5, hO, 0, 0, 2 * Math.PI); ctx.stroke(); }
+  const zM = Math.round(zm(s + m)) + 0.5;
+  ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(zM, cy - hO); ctx.lineTo(zM, cy + hO); ctx.stroke();
+  if (Number.isFinite(a)) {
+    ctx.fillStyle = "#000"; const g = a / 2 * yT;
+    if (g < hO) { ctx.fillRect(zM - 5, cy - hO, 4, hO - g); ctx.fillRect(zM - 5, cy + g, 4, hO - g); }
+  }
+  // rays
+  ctx.save(); ctx.beginPath(); ctx.rect(0, ym(xmax) - 2, W, 2 * xmax * yT + 4); ctx.clip();
+  for (const r of rays) {
+    ctx.strokeStyle = r.c; ctx.lineWidth = r.w; ctx.setLineDash(r.dash || []); ctx.beginPath();
+    r.pts.forEach((p, i) => { if (i) ctx.lineTo(zm(p[0]), ym(p[1])); else ctx.moveTo(zm(p[0]), ym(p[1])); }); ctx.stroke();
+  }
+  ctx.restore(); ctx.setLineDash([]);
+  // labels
+  ctx.fillStyle = "#000"; ctx.textBaseline = "bottom"; ctx.textAlign = "center";
+  const top = cy - hO - 6, narrow = W < 560;
+  const labs = [[0, "grating", "left"], [s, "lens"], [s + m, narrow ? "mirror" : "mirror + slit"], [s + 2 * m, "lens"], [zEnd, "grating"]];
+  for (const [z, t, al] of labs) { ctx.textAlign = al || "center"; ctx.fillText(t, Math.max(L, zm(z) - (al ? 3 : 0)), top); }
+  ctx.textAlign = "right"; ctx.fillText(narrow ? "out" : "output", R, top);
+  ctx.textBaseline = "top"; ctx.textAlign = "center"; ctx.fillStyle = "#333";
+  const bot = cy + hO + 8;
+  ctx.fillText(narrow ? `s ${fmtG(s, 4)}` : `s = ${fmtG(s, 5)} mm`, zm(s / 2), bot); ctx.fillText(narrow ? `m ${fmtG(m, 4)}` : `m = ${fmtG(m, 5)} mm`, zm(s + m / 2), bot);
+  ctx.textAlign = "right"; ctx.fillText(`transverse scale ×${fmtG(ex, 2)}`, R, H - 16);
+}
+
+/* ---------- two nearby colours ---------- */
+const PA = z => pairAlong(D, state.lam0, state.pdl, z);
+function mapPlot(box, canvas, H, z0, z1, xr, unit, marks) { // xr in mm; unit: 1 (mm) or 1e3 (µm)
+  const { ctx, W } = prepCanvas($(box), $(canvas), H), dpr = window.devicePixelRatio || 1;
+  const L = W < 480 ? 50 : 58, R = W - 12, T = 24, B = H - 40, nz = Math.max(2, Math.round((R - L) * dpr)), ny = Math.max(2, Math.round((B - T) * dpr));
+  const off = document.createElement("canvas"); off.width = nz; off.height = ny;
+  const oc = off.getContext("2d"), img = oc.createImageData(nz, ny), px = img.data;
+  for (let i = 0; i < nz; i++) {
+    const P = PA(z0 + (z1 - z0) * (i + 0.5) / nz), w2 = P.w * P.w;
+    for (let j = 0; j < ny; j++) {
+      const x = xr * (1 - 2 * (j + 0.5) / ny), a = Math.exp(-2 * (x - P.x1) ** 2 / w2), b = Math.exp(-2 * (x - P.x2) ** 2 / w2), k = 4 * (j * nz + i);
+      px[k] = 255 * (1 - 0.85 * a); px[k + 1] = 255 * Math.max(0, 1 - 0.65 * (a + b)); px[k + 2] = 255 * (1 - 0.85 * b); px[k + 3] = 255;
+    }
+  }
+  oc.putImageData(img, 0, 0); ctx.imageSmoothingEnabled = true; ctx.drawImage(off, L, T, R - L, B - T);
+  const zm = v => L + (v - z0) / (z1 - z0) * (R - L), ym = v => B - (v + xr * unit) / (2 * xr * unit) * (B - T);
+  yTicks(ctx, L, T, B, -xr * unit, xr * unit, ym);
+  xTicks(ctx, L, R, B, z0, z1, zm, "distance from the grating along the axis (mm)");
+  ctx.textBaseline = "bottom"; ctx.textAlign = "center";
+  for (const [z, t, dash] of marks) {
+    if (z < z0 || z > z1) continue;
+    const p = Math.round(zm(z)) + 0.5; ctx.strokeStyle = "#000"; ctx.lineWidth = 1; ctx.setLineDash(dash ? [4, 3] : []);
+    ctx.beginPath(); ctx.moveTo(p, T); ctx.lineTo(p, B); ctx.stroke(); ctx.setLineDash([]); ctx.fillStyle = "#000"; ctx.fillText(t, Math.min(R - 20, Math.max(L + 20, p)), T - 3);
+  }
+  ctx.textAlign = "left"; ctx.textBaseline = "middle"; ctx.fillText(unit === 1 ? "x (mm)" : "x (µm)", 4, T - 12);
+}
+function drawRay() {
+  const H = 280, { ctx, W } = prepCanvas($("rayBox"), $("rayCanvas"), H);
+  const { s, m, f, wg } = D, zE = s + m, L = 14, R = W - 14, cy = H / 2 + 4, zm = z => L + z / zE * (R - L);
+  const t1 = D.dth(state.lam0 - state.pdl / 2), t2 = D.dth(state.lam0 + state.pdl / 2), dt = Math.abs(t2 - t1) || 1e-12;
+  const K = 1.6 * wg / (f * dt);  // exaggeration of the colour angles so the two foci are 1.6 w_g apart
+  const trace = (x0, th) => { const pts = [[0, x0]]; let x = x0 + th * s; pts.push([s, x]); th -= x / f; x += th * m; pts.push([zE, x]); return pts; };
+  const cols = [[t1 * K, COL.blue], [t2 * K, COL.red]], rays = [];
+  for (const [th, c] of cols) for (const x0 of [-wg, 0, wg]) rays.push({ pts: trace(x0, th), c, w: x0 === 0 ? 2.2 : 1.1 });
+  let xmax = wg; for (const r of rays) for (const p of r.pts) xmax = Math.max(xmax, Math.abs(p[1])); xmax *= 1.1;
+  const yT = (H / 2 - 40) / xmax, ym = x => cy - x * yT, hO = xmax * yT;
+  ctx.strokeStyle = COL.grey; ctx.lineWidth = 1; ctx.setLineDash([4, 3]);
+  const pf = Math.round(zm(s + f)) + 0.5; if (s + f <= zE * 1.001) { ctx.beginPath(); ctx.moveTo(pf, cy - hO); ctx.lineTo(pf, cy + hO); ctx.stroke(); }
+  ctx.beginPath(); ctx.moveTo(L, cy + 0.5); ctx.lineTo(R, cy + 0.5); ctx.stroke(); ctx.setLineDash([]);
+  ctx.fillStyle = "#bbb"; ctx.fillRect(zm(0), cy - wg * 1.25 * yT, 6, 2.5 * wg * yT);
+  ctx.strokeStyle = "#000"; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(zm(s), cy, 5, hO, 0, 0, 2 * Math.PI); ctx.stroke();
+  const pm = Math.round(Math.min(R, zm(zE))) - 1.5; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(pm, cy - hO); ctx.lineTo(pm, cy + hO); ctx.stroke();
+  for (const r of rays) { ctx.strokeStyle = r.c; ctx.lineWidth = r.w; ctx.beginPath(); r.pts.forEach((p, i) => { if (i) ctx.lineTo(zm(p[0]), ym(p[1])); else ctx.moveTo(zm(p[0]) + 6, ym(p[1])); }); ctx.stroke(); }
+  for (const [th, c] of cols) { const x = trace(0, th)[2][1]; ctx.fillStyle = c; ctx.beginPath(); ctx.arc(pm, ym(x), 3, 0, 2 * Math.PI); ctx.fill(); }
+  ctx.fillStyle = "#000"; ctx.textBaseline = "bottom"; const top = cy - hO - 6;
+  ctx.textAlign = "left"; ctx.fillText("grating", L, top); ctx.textAlign = "center"; ctx.fillText("lens", zm(s), top);
+  ctx.textAlign = "right"; ctx.fillText(Math.abs(state.dm) < 1e-9 ? "mirror at the focus" : "mirror", R, top);
+  ctx.textBaseline = "top"; ctx.textAlign = "center"; ctx.fillStyle = "#333";
+  ctx.fillText(`s = ${fmtG(s, 4)} mm`, zm(s / 2), cy + hO + 6); ctx.fillText(`m = ${fmtG(m, 4)} mm`, zm(s + m / 2), cy + hO + 6);
+  ctx.textAlign = "right"; ctx.fillText(`transverse ×${fmtG(yT / ((R - L) / zE), 2)}, colour angles ×${fmtG(K, 2)}`, R, H - 16);
+  const sep = Math.abs(D.Mm[1] * (t2 - t1));
+  $("rayCap").textContent = `Three rays per colour, from the top, centre and bottom (1/e²) of the beam on the grating. The angle between the colours is ` +
+    `stretched ×${fmtG(K, 2)} so the two foci separate on the drawing; really they are ${fmtG(sep * 1e3, 3)} µm apart and each ${fmtG(2 * D.w0 * 1e3, 3)} µm wide (1/e² diameter), ` +
+    `while the beam is ${fmtG(2 * wg, 3)} mm wide at the lens.` + (Math.abs(state.ds) > 1e-9 ? " With s ≠ f the centre rays leave the lens tilted, so the colours no longer run parallel." : "") +
+    (Math.abs(state.dm) > 1e-9 ? " With m ≠ f the mirror is not where the rays of each colour meet." : "");
+  $("patch").textContent = `${fmtG(2 * wg, 3)} mm (1/e²)`;
+  const rows = [0.5, 1, 2].map(k => { const F = focusFor(state, k * state.D); return [k * state.D, F]; });
+  $("spotTable").innerHTML = `<thead><tr><th>beam diameter (mm)</th><th>w<sub>g</sub> on grating (mm)</th><th>focus radius w<sub>0</sub> (µm)</th><th>depth of focus ±z<sub>R</sub> (mm)</th><th>finest band (cm⁻¹)</th></tr></thead><tbody>` +
+    rows.map(([d, F]) => `<tr${d === state.D ? ' style="font-weight:600"' : ""}><td>${fmtG(d, 3)}</td><td>${fmtG(F.wg, 3)}</td><td>${fmtG(F.w0 * 1e3, 3)}</td><td>${fmtG(F.zR, 3)}</td><td>${fmtG(1e7 * F.spotNm / state.lam0 ** 2, 3)}</td></tr>`).join("") + "</tbody>";
+}
+function drawPair() {
+  const { s, f, m, zR } = D, zf = s + f, zEnd = Math.max(s + m, zf) + 0.08 * (s + f), narrow = $("mapBox").clientWidth < 560;
+  const same = Math.abs(state.dm) < 0.02 * zR, fm = same ? (narrow ? "f, mirror" : "focus = mirror") : (narrow ? "f" : "focus");
+  const marks = same ? [[s, "lens"], [zf, fm]] : [[s, "lens"], [zf, fm, true], [s + m, "mirror"]];
+  let wmax = D.wg; for (let i = 0; i <= 50; i++) wmax = Math.max(wmax, PA(zEnd * i / 50).w);
+  const close = !same && Math.abs(state.dm) < 0.04 * zEnd, whole = close ? [[s, "lens"], [zf, narrow ? "f, mirror" : "focus, mirror", true], [s + m, ""]] : marks;
+  mapPlot("mapBox", "mapCanvas", 220, 0, zEnd, 1.3 * wmax, 1, whole);
+  const zh = Math.max(3 * zR, Math.abs(state.dm) + zR), z0 = Math.max(s, zf - zh), z1 = zf + zh, Pe = PA(z1), Pf = PA(zf);
+  const xr = Math.abs(Pf.x2 - Pf.x1) / 2 + 2.2 * Math.max(Pe.w, PA(z0).w);
+  mapPlot("zoomBox", "zoomCanvas", 240, z0, z1, xr, 1e3, marks.slice(1));
+  // cross-sections
+  const planes = [[0, "at the grating"], [s, "at the lens"], [s + f / 2, "halfway to the focus"], [zf, "at the focus"]];
+  if (Math.abs(state.dm) > 1e-6) planes.push([s + m, "at the mirror"]);
+  const W = Math.max(260, $("xsBox").clientWidth), cols = W < 560 ? 2 : planes.length, rows = Math.ceil(planes.length / cols), ph = 150;
+  const { ctx } = prepCanvas($("xsBox"), $("xsCanvas"), rows * ph);
+  planes.forEach(([z, name], n) => {
+    const P = PA(z), c = (P.x1 + P.x2) / 2, hr = Math.abs(P.x2 - P.x1) / 2 + 2.2 * P.w, um = hr < 1, u = um ? 1e3 : 1;
+    const cw = W / cols, ox = (n % cols) * cw, oy = Math.floor(n / cols) * ph, L = ox + 10, R = ox + cw - 10, T = oy + 34, B = oy + ph - 34;
+    const xm = v => L + (v - (c - hr) * u) / (2 * hr * u) * (R - L), ym = v => B - v / 1.05 * (B - T), x = linspace((c - hr) * u, (c + hr) * u, 300);
+    xTicks(ctx, L, R, B, (c - hr) * u, (c + hr) * u, xm, um ? "x (µm)" : "x (mm)");
+    line(ctx, x, x.map(v => Math.exp(-2 * (v / u - P.x1) ** 2 / (P.w * P.w))), xm, ym, COL.blue, 1.4);
+    line(ctx, x, x.map(v => Math.exp(-2 * (v / u - P.x2) ** 2 / (P.w * P.w))), xm, ym, COL.red, 1.4);
+    ctx.fillStyle = "#000"; ctx.textAlign = "left"; ctx.textBaseline = "top"; ctx.font = "600 " + FONT; ctx.fillText(name, L, oy + 4); ctx.font = FONT;
+    ctx.fillStyle = "#333"; ctx.fillText(`overlap ${fmtG(100 * P.overlap, 3)} %, w ${um ? fmtG(P.w * 1e3, 3) + " µm" : fmtG(P.w, 3) + " mm"}`, L, oy + 19);
+  });
+  // overlap along z
+  const zs = linspace(0, zEnd, 1200), ov = zs.map(z => 100 * PA(z).overlap), Pm = PA(s + m);
+  plotXY({ box: "ovBox", canvas: "ovCanvas", H: 220, x: zs, y0: 0, xlabel: "distance from the grating along the axis (mm)", ylabel: "overlap of the two colours (%)",
+    band: [zf - zR, zf + zR], series: [{ y: ov, color: COL.data, w: 1.6 }], mark: [s + m, 100 * Pm.overlap] });
+  const dx = Math.abs(Pf.x2 - Pf.x1);
+  $("pairNote").textContent = `Δλ = ${fmtG(state.pdl, 3)} nm = ${fmtG(1e7 * state.pdl / state.lam0 ** 2, 3)} cm⁻¹. Spot-limited resolution here: ${fmtG(D.spot0Nm, 3)} nm.`;
+  $("pairCap").textContent = `The two colours are ${fmtG(dx * 1e3, 3)} µm apart after the lens and stay that far apart all the way to the mirror` +
+    (Math.abs(state.ds) < 1e-9 ? " (their centre rays are parallel)" : "") + `. What changes is the width: ${fmtG(D.wg, 3)} mm at the lens, ${fmtG(D.w0 * 1e3, 3)} µm at the focus. ` +
+    `So they overlap almost completely everywhere except within a few z_R (grey band, ±${fmtG(zR, 3)} mm) of the focus. At the mirror (red mark) the overlap is ${fmtG(100 * Pm.overlap, 3)} %.`;
+}
+
+/* ---------- side view ---------- */
+function drawSide() {
+  const H = 220, { ctx, W } = prepCanvas($("sideBox"), $("sideCanvas"), H);
+  const { s, m, f, cyl } = D, zEnd = 2 * s + 2 * m, zOut = 0.3 * zEnd, Z = zEnd + zOut, h = state.D / 2, ang = 2 * state.tilt * 1e-3, pw = cyl ? 0 : 1 / f;
+  const L = 14, R = W - 14, cy = H / 2 + 2, zm = z => L + z / Z * (R - L), narrow = W < 560;
+  const trace = y0 => {
+    const pts = [[0, y0]]; let y = y0, th = 0;
+    y += th * s; pts.push([s, y]); th -= y * pw; y += th * m; pts.push([s + m, y]); th += ang;
+    y += th * m; pts.push([s + 2 * m, y]); th -= y * pw; y += th * s; pts.push([zEnd, y]); y += th * zOut; pts.push([Z, y]); return pts;
+  };
+  const rays = [trace(-h), trace(h), trace(0)];
+  let ymax = h; for (const r of rays) for (const p of r) ymax = Math.max(ymax, Math.abs(p[1])); ymax *= 1.1;
+  const yT = (H / 2 - 36) / ymax, ym = y => cy - y * yT, ex = yT / ((R - L) / Z), hO = ymax * yT;
+  ctx.fillStyle = "#bbb"; for (const z of [0, zEnd]) ctx.fillRect(zm(z) - 3, cy - hO, 6, 2 * hO);
+  ctx.strokeStyle = "#000"; ctx.lineWidth = 1;
+  for (const z of [s, s + 2 * m]) { ctx.beginPath(); if (cyl) ctx.rect(zm(z) - 4, cy - hO, 8, 2 * hO); else ctx.ellipse(zm(z), cy, 5, hO, 0, 0, 2 * Math.PI); ctx.stroke(); }
+  const zM = Math.round(zm(s + m)) + 0.5; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(zM, cy - hO); ctx.lineTo(zM, cy + hO); ctx.stroke();
+  for (const [i, r] of rays.entries()) {
+    ctx.strokeStyle = "#000"; ctx.lineWidth = i < 2 ? 1.2 : 0.8; ctx.setLineDash(i < 2 ? [] : [3, 3]); ctx.beginPath();
+    r.forEach((p, j) => { if (j) ctx.lineTo(zm(p[0]), ym(p[1])); else ctx.moveTo(zm(p[0]), ym(p[1])); }); ctx.stroke();
+  }
+  ctx.setLineDash([]);
+  ctx.fillStyle = "#000"; ctx.textBaseline = "bottom"; ctx.textAlign = "center";
+  const top = cy - hO - 6, ln = cyl ? (narrow ? "lens" : "lens (flat here)") : "lens";
+  for (const [z, t] of [[s, ln], [s + m, narrow ? "mirror" : `mirror, tilt ${fmtG(state.tilt, 3)} mrad`], [s + 2 * m, ln], [zEnd, "grating"]]) ctx.fillText(t, zm(z), top);
+  ctx.textAlign = "left"; ctx.fillText("grating", L, top); ctx.textAlign = "right"; ctx.fillText(narrow ? "out" : "output", R, top);
+  ctx.textBaseline = "top"; ctx.fillStyle = "#333"; ctx.fillText(`vertical scale ×${fmtG(ex, 2)}`, R, H - 16);
+  $("sideCap").textContent = (cyl ? "Cylindrical lens: no focusing in this plane, so the beam stays collimated and lands on the mirror as a tall stripe. " :
+    "Spherical lens: the beam is focused vertically too, to a small spot on the mirror. ") +
+    `The mirror tilt α sends the return beam ${fmtG(D.tiltOff, 3)} mm off the input at the grating` +
+    (Math.abs(D.tiltAng) > 1e-9 ? `, travelling at ${fmtG(D.tiltAng * 1e3, 3)} mrad to it, so the separation keeps growing after the grating.` : ", parallel to it (lens and mirror at its focus act as a cat's eye).") +
+    (Math.abs(D.tiltOff) < state.D ? " The beams still overlap at the grating; pick the output off farther downstream or tilt more." : "");
+}
+
+/* ---------- mirror plane ---------- */
+const mirStep = () => (Number.isFinite(D.passNm) ? D.passNm : D.spotNm) / 2;
+function mirRange() { const hw = (Number.isFinite(D.a) ? D.a / 2 : 0) + 3 * Math.max(D.wEff, D.w0); return { lo: -hw * 1e3, hi: hw * 1e3 }; }
+function drawFoot() {
+  const H = 230, { ctx, W } = prepCanvas($("footBox"), $("footCanvas"), H);
+  const L = W < 480 ? 48 : 56, R = W - 12, T = 24, B = H - 40, { lo, hi } = mirRange();
+  const um = D.wyM < 0.5, yu = um ? 1e3 : 1, yr = 1.5 * D.wyM * yu;
+  const xm = v => L + (v - lo) / (hi - lo) * (R - L), ym = v => B - (v + yr) / (2 * yr) * (B - T);
+  if (Number.isFinite(D.a)) { ctx.fillStyle = COL.region; ctx.fillRect(L, T, Math.max(0, xm(-D.a * 500) - L), B - T); ctx.fillRect(xm(D.a * 500), T, Math.max(0, R - xm(D.a * 500)), B - T); }
+  yTicks(ctx, L, T, B, -yr, yr, ym);
+  xTicks(ctx, L, R, B, lo, hi, xm, "x on the mirror (µm)");
+  const step = mirStep(), c = Math.cos(D.phi), sn = Math.sin(D.phi), wu = D.wM * 1e3, wv = D.wyM * 1e3;
+  ctx.save(); ctx.beginPath(); ctx.rect(L, T, R - L, B - T); ctx.clip();
+  for (const k of [-3, 3, -2, 2, -1, 1, 0]) {
+    const xc = D.xAt(state.lam0 + k * step) * 1e3;
+    ctx.globalAlpha = [1, 1, 0.6, 0.35][Math.abs(k)]; ctx.strokeStyle = k < 0 ? COL.blue : k > 0 ? COL.red : COL.data; ctx.lineWidth = 1.4; ctx.beginPath();
+    for (let i = 0; i <= 120; i++) {
+      const t = i / 120 * 2 * Math.PI, u = wu * Math.cos(t), v = wv * Math.sin(t), X = xc + u * c - v * sn, Y = (u * sn + v * c) / 1e3 * yu;
+      if (i) ctx.lineTo(xm(X), ym(Y)); else ctx.moveTo(xm(X), ym(Y));
+    }
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1; ctx.restore();
+  ctx.fillStyle = "#000"; ctx.textAlign = "left"; ctx.textBaseline = "middle"; ctx.fillText(um ? "y (µm)" : "y (mm)", L + 4, T - 12);
+}
+function drawMirror() {
+  const H = 260, { ctx, W } = prepCanvas($("mirBox"), $("mirCanvas"), H);
+  const L = W < 480 ? 40 : 48, R = W - 12, T = 24, B = H - 40;
+  const { lo, hi } = mirRange();
+  const xm = v => L + (v - lo) / (hi - lo) * (R - L), ym = v => B - v / 1.08 * (B - T);
+  if (Number.isFinite(D.a)) { ctx.fillStyle = COL.region; ctx.fillRect(L, T, xm(-D.a * 500) - L, B - T); ctx.fillRect(xm(D.a * 500), T, R - xm(D.a * 500), B - T); }
+  yTicks(ctx, L, T, B, 0, 1.08, ym);
+  xTicks(ctx, L, R, B, lo, hi, xm, "position on the mirror (µm)");
+  const step = mirStep(), x = linspace(lo, hi, 600);
+  ctx.save(); ctx.beginPath(); ctx.rect(L, T, R - L, B - T); ctx.clip();
+  if (Math.abs(D.wEff - D.w0) / D.w0 > 0.02) line(ctx, x, x.map(v => Math.exp(-2 * (v * 1e-3) ** 2 / D.w0 ** 2)), xm, ym, "#000", 1, [4, 3]);
+  for (const k of [-3, 3, -2, 2, -1, 1, 0]) {
+    const xc = D.xAt(state.lam0 + k * step) * 1e3, wu = D.wEff * 1e3;
+    ctx.globalAlpha = [1, 1, 0.6, 0.35][Math.abs(k)];
+    line(ctx, x, x.map(v => Math.exp(-2 * (v - xc) ** 2 / (wu * wu))), xm, ym, k < 0 ? COL.blue : k > 0 ? COL.red : COL.data, 1.4);
+  }
+  ctx.globalAlpha = 1; ctx.restore();
+  ctx.fillStyle = "#000"; ctx.textAlign = "left"; ctx.textBaseline = "middle"; ctx.fillText("intensity (normalised)", L + 4, T - 12);
+  const why = Math.abs(D.wEff - D.w0) / D.w0 <= 0.05 ? "The spots are as narrow as they get." :
+    D.wEff > 1.05 * D.wM ? "The focus line is rotated against the slit, so each colour looks wider to the slit and the passband widens." :
+    "The mirror is off the focus, so the spots overlap more and the slit cuts a wider band.";
+  $("mirCap").textContent = `Profiles across the slit (summed over height) for λ₀ and λ₀ ± k·${fmtG(step, 3)} nm (k = 1, 2, 3). ` +
+    `Width seen by the slit ${fmtG(D.wEff * 1e3, 3)} µm (1/e² radius; ${fmtG(D.w0 * 1e3, 3)} µm at the focus, unrotated). ` + why;
+}
+
+/* ---------- spectrum ---------- */
+function drawSpec() {
+  const hv = hover;
+  const txt = hv !== null ? `λ ${fmtG(D.l[hv], 6)} nm   in ${fmtG(D.sIn[hv], 3)}   T ${fmtG(D.tr[hv], 3)}   out ${fmtG(D.sOut[hv], 3)}` : "relative intensity";
+  layout = plotXY({ box: "specBox", canvas: "specCanvas", H: 260, x: D.l, view, y0: 0, xlabel: "wavelength (nm)", ylabel: "relative intensity",
+    series: [{ y: D.sIn, color: COL.grey }, { y: D.tr, color: COL.blue }, { y: D.sOut, color: COL.red, w: 1.8 }], drag, hover: hv, hoverText: txt });
+}
+function drawSweeps() {
+  const sm = D.swM, cmNow = v => 1e7 * v / state.lam0 ** 2, cur = Number.isFinite(D.passNm) ? D.passNm : D.spotNm;
+  plotXY({ box: "swMBox", canvas: "swMCanvas", H: 220, x: sm.x, y0: 0, xlabel: "Δm = m − f (mm)", ylabel: "bandwidth (cm⁻¹)", band: [-D.zR, D.zR],
+    series: [{ y: sm.spot, color: COL.blue }, { y: sm.pass, color: COL.data, w: 1.8 }], mark: [state.dm, cmNow(cur)] });
+  plotXY({ box: "swSBox", canvas: "swSCanvas", H: 220, x: D.swS.x, xlabel: "Δs = s − f (mm)", ylabel: "GDD (fs²)",
+    series: [{ y: D.swS.gdd, color: COL.data, w: 1.8 }], mark: [state.ds, D.gdd] });
+}
+
+/* ---------- table ---------- */
+function renderTable() {
+  const cm = v => 1e7 * v / state.lam0 ** 2, d = D;
+  const convOf = z => !Number.isFinite(z) ? "collimated" : z > 0 ? `converging, focus ${fmtG(z / 1000, 3)} m after the grating` : `diverging, from ${fmtG(-z / 1000, 3)} m behind the grating`;
+  const rows = [
+    ["Grating"],
+    ["θd, diffraction angle", fmtG(d.thd * 180 / Math.PI, 4), "deg"],
+    ["β, angular dispersion", fmtG(d.beta * 1e3, 4), "mrad/nm"],
+    ["beam radius after grating (dispersion plane)", fmtG(d.wg, 4), "mm"],
+    ["Fourier plane"],
+    ["linear dispersion f·β", fmtG(state.f * d.beta, 4), "mm/nm"],
+    ["focused spot radius w₀", fmtG(d.w0 * 1e3, 4), "µm"],
+    ["Rayleigh range z_R (mirror tolerance)", "±" + fmtG(d.zR, 3), "mm"],
+    ["spot radius on the mirror, horizontal", fmtG(d.wM * 1e3, 4), "µm"],
+    ["spot radius on the mirror, vertical", d.wyM < 0.5 ? fmtG(d.wyM * 1e3, 4) : fmtG(d.wyM, 4), d.wyM < 0.5 ? "µm" : "mm"],
+    ["width the slit sees (rotation φ included)", fmtG(d.wEff * 1e3, 4), "µm"],
+    ["rotation that widens it by √2", "±" + fmtG(d.phiTol * 180 / Math.PI, 3), "deg"],
+    ["Power on the mirror and slit"],
+    [`peak fluence, ${d.cyl ? "cylindrical" : "spherical"} lens (${fmtG(state.E, 4)} µJ)`, fmtG(1e3 * (d.cyl ? d.flu.cyl : d.flu.sph), 3), "mJ/cm²"],
+    [`peak fluence if ${d.cyl ? "spherical" : "cylindrical"}`, fmtG(1e3 * (d.cyl ? d.flu.sph : d.flu.cyl), 3), "mJ/cm²"],
+    ["spherical ÷ cylindrical", fmtG(d.flu.sph / d.flu.cyl, 3), "×"],
+    ["Bandwidths (FWHM)"],
+    ["slit width alone, a/(fβ)", Number.isFinite(d.slitNm) ? `${fmtG(d.slitNm, 3)} nm = ${fmtG(cm(d.slitNm), 3)}` : "—", "cm⁻¹"],
+    ["spot at focus (finest possible)", `${fmtG(d.spot0Nm, 3)} nm = ${fmtG(cm(d.spot0Nm), 3)}`, "cm⁻¹"],
+    ["spot on the mirror now", `${fmtG(d.spotNm, 3)} nm = ${fmtG(cm(d.spotNm), 3)}`, "cm⁻¹"],
+    ["slit passband", Number.isFinite(d.passNm) ? `${fmtG(d.passNm, 3)} nm = ${fmtG(cm(d.passNm), 3)}` : "no slit", "cm⁻¹"],
+    ["output spectrum", `${fmtG(d.outNm, 3)} nm = ${fmtG(cm(d.outNm), 3)}`, "cm⁻¹"],
+    ["energy passed", fmtG(100 * d.energy, 3), "%"],
+    ["Output pulse"],
+    ["duration, transform limit", fmtTime(d.tauTL), ""],
+    ["GDD, round trip", fmtG(d.gdd, 4), "fs²"],
+    ["duration with this GDD", fmtTime(d.tau), ""],
+    ["spatial chirp", fmtG(d.spatialChirp * 1e3, 3), "µm/nm"],
+    ["spatial chirp across the output FWHM, ÷ beam radius", fmtG(Math.abs(d.spatialChirp * d.outNm) / (state.D / 2), 3), ""],
+    ["angular chirp", fmtG(d.angularChirp * 1e6, 3), "µrad/nm"],
+    ["output beam, horizontal", convOf(d.zMeet), ""],
+    ["output beam, vertical", convOf(d.zMeetY), ""],
+    ["return offset at the grating from α", fmtG(d.tiltOff, 3), "mm"],
+    ["return angle to the input from α", fmtG(d.tiltAng * 1e3, 3), "mrad"],
+    ["delay change from Δm", fmtTime(d.delay), ""],
+  ];
+  $("table").innerHTML = `<thead><tr><th class="l">quantity</th><th>value</th><th class="l">unit</th></tr></thead><tbody>` +
+    rows.map(r => r.length === 1 ? `<tr class="grp"><td colspan="3">${esc(r[0])}</td></tr>` : `<tr><td class="l">${esc(r[0])}</td><td>${esc(r[1])}</td><td class="l">${esc(r[2])}</td></tr>`).join("") + "</tbody>";
+  $("winNote").textContent = d.edge > 1e-3 ? `The chirped pulse fills the ${fmtTime(d.window)} time window; its duration is a lower bound.` : "";
+  const lit = Math.asin(Math.min(1, state.lam0 * 1e-6 * state.lines / 2)) * 180 / Math.PI;
+  $("gratNote").textContent = `Littrow angle ${fmtG(lit, 4)}°; θd − θi = ${fmtG(d.thd * 180 / Math.PI - state.thi, 3)}°.`;
+}
+
+/* ---------- inputs ---------- */
+function writeFields() {
+  $("inErr").hidden = true;
+  for (const f of FIELDS) { $(f.num).value = String(state[f.key]); $(f.range).value = String(state[f.key]); $(f.num).removeAttribute("aria-invalid"); }
+  $("slitOn").checked = state.slitOn; $("lens").value = state.lens;
+}
+function onEdit(f, showError) {
+  const v = Number($(f.num).value), ok = $(f.num).value.trim() !== "" && Number.isFinite(v) && v >= f.min && v <= f.max;
+  if (ok) $(f.num).removeAttribute("aria-invalid"); else $(f.num).setAttribute("aria-invalid", "true");
+  if (!ok) { if (showError) { $("inErr").textContent = f.msg; $("inErr").hidden = false; } return; }
+  $("inErr").hidden = true;
+  $(f.range).value = String(v);
+  if (state[f.key] !== v) { state[f.key] = v; update(); }
+}
+function update() {
+  const r = model(state);
+  if (r.error) { $("inErr").textContent = r.error; $("inErr").hidden = false; return; }
+  $("inErr").hidden = true;
+  D = r; view = null; hover = null; drawAll(); renderTable();
+}
+function drawAll() { if (!D) return; drawLayout(); drawSide(); drawMirror(); drawFoot(); drawSpec(); drawSweeps(); drawRay(); drawPair(); }
+
+/* ---------- wiring ---------- */
+for (const f of FIELDS) {
+  $(f.num).addEventListener("input", () => onEdit(f, false));
+  $(f.num).addEventListener("change", () => onEdit(f, true));
+  $(f.range).addEventListener("input", () => { $(f.num).value = $(f.range).value; onEdit(f, true); });
+}
+$("slitOn").addEventListener("change", () => { state.slitOn = $("slitOn").checked; update(); });
+$("lens").addEventListener("change", () => { state.lens = $("lens").value; update(); });
+document.querySelectorAll("[data-preset]").forEach(b => b.addEventListener("click", () => { state = { ...PRESETS[b.dataset.preset] }; writeFields(); update(); }));
+$("center").addEventListener("click", () => { state.ds = 0; state.dm = 0; writeFields(); update(); });
+$("littrow").addEventListener("click", () => {
+  const v = state.lam0 * 1e-6 * state.lines / 2; if (v >= 1) return;
+  state.thi = Math.round(Math.asin(v) * 1800 / Math.PI) / 10; writeFields(); update();
+});
+$("zoomOut").addEventListener("click", () => { view = null; drawSpec(); });
+$("zoomPass").addEventListener("click", () => {
+  const w = Number.isFinite(D.passNm) ? D.passNm : D.outNm; if (!Number.isFinite(w)) return;
+  view = [state.lam0 - 3 * w, state.lam0 + 3 * w]; drawSpec();
+});
+const cv = $("specCanvas"), px = e => e.clientX - cv.getBoundingClientRect().left;
+const toX = p => layout.lo + (Math.min(layout.R, Math.max(layout.L, p)) - layout.L) / (layout.R - layout.L) * (layout.hi - layout.lo);
+cv.addEventListener("pointerdown", e => { if (!layout || e.button !== 0) return; const p = px(e); if (p < layout.L || p > layout.R) return; drag = { x0: p, x1: p, moved: false }; cv.setPointerCapture(e.pointerId); });
+cv.addEventListener("pointermove", e => {
+  if (!layout || !D) return;
+  const p = px(e);
+  if (drag) { drag.x1 = p; drag.moved = drag.moved || Math.abs(drag.x1 - drag.x0) > 4; }
+  const xv = toX(p), x = D.l, i = Math.round((xv - x[0]) / (x[x.length - 1] - x[0]) * (x.length - 1));
+  hover = p >= layout.L && p <= layout.R ? Math.max(0, Math.min(x.length - 1, i)) : null;
+  drawSpec();
+});
+cv.addEventListener("pointerup", () => {
+  if (drag && drag.moved && layout) { const xa = toX(Math.min(drag.x0, drag.x1)), xb = toX(Math.max(drag.x0, drag.x1)); if (xb > xa) view = [xa, xb]; }
+  drag = null; drawSpec();
+});
+cv.addEventListener("pointerleave", () => { if (!drag) { hover = null; drawSpec(); } });
+cv.addEventListener("dblclick", () => { view = null; drawSpec(); });
+let lastW = 0;
+const ro = new ResizeObserver(() => { const w = $("layBox").clientWidth; if (w && w !== lastW) { lastW = w; drawAll(); } });
+ro.observe($("layBox")); ro.observe($("specBox"));
+
+writeFields();
+update();
+})();
+</script>
+</body>
+</html>
